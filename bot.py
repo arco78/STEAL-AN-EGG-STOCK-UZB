@@ -30,9 +30,10 @@ from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 from aiogram.methods import EditMessageText, SendMessage, SendPhoto
 from aiogram.types import (
+    BotCommand,
     CallbackQuery,
     FSInputFile,
     InlineKeyboardButton,
@@ -63,8 +64,8 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 GAME_NAME = os.getenv("GAME_NAME", "Steal an Egg")
 
 # Majburiy obuna: bot ikkala joyda ham ADMIN bo'lishi kerak
-CHANNEL_ID = os.getenv("CHANNEL_ID", "@your_channel")
-CHANNEL_URL = os.getenv("CHANNEL_URL", "https://t.me/your_channel")
+CHANNEL_ID = os.getenv("CHANNEL_ID", "@arco_muzzz")
+CHANNEL_URL = os.getenv("CHANNEL_URL", "https://t.me/arco_muzzz")
 CHANNEL_TITLE = os.getenv("CHANNEL_TITLE", "Steal an Egg • Kanal")
 CHAT_ID = os.getenv("CHAT_ID", "@stealegguzbchat")
 CHAT_URL = os.getenv("CHAT_URL", "https://t.me/stealegguzbchat")
@@ -364,13 +365,11 @@ def stock_card(st: Stock, title: str = "📊 | <b>O‘YINDAGI JORIY STOK:</b>") 
     )
 
 
-def stock_kb() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text="🔄 Yangilash", callback_data="refresh")],
-            [InlineKeyboardButton(text="⚙️ Bot sozlamalari", callback_data="set:main")],
-        ]
-    )
+def stock_kb(group: bool = False) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(text="🔄 Yangilash", callback_data="refresh")]]
+    if not group:  # guruh/chatda sozlamalar tugmasi chiqmaydi
+        rows.append([InlineKeyboardButton(text="⚙️ Bot sozlamalari", callback_data="set:main")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def parse_chat_id(v: str):
@@ -542,7 +541,7 @@ async def cb_check_sub(cb: CallbackQuery) -> None:
         try:
             await safe_edit(cb, gate_text(again=True), gate_kb())
         except TelegramBadRequest:
-                   pass
+            pass
 
 
 # ── Stokni ko'rish ──
@@ -558,6 +557,20 @@ async def btn_stock(message: Message) -> None:
     await message.answer(stock_card(st), reply_markup=stock_kb())
 
 
+@router.message(Command("stock"))
+async def cmd_stock(message: Message) -> None:
+    """/stock — chatda (guruhda ham) joriy stokni chiqaradi."""
+    is_private = message.chat.type == "private"
+    if is_private and not await guard(message):
+        return
+    st = await get_stock()
+    if not st:
+        await message.reply("⚠️ | Stok ma’lumotini olib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.")
+        return
+    db.add_history(st)
+    await message.reply(stock_card(st), reply_markup=stock_kb(group=not is_private))
+
+
 @router.callback_query(F.data == "refresh")
 async def cb_refresh(cb: CallbackQuery) -> None:
     st = await get_stock()
@@ -565,7 +578,8 @@ async def cb_refresh(cb: CallbackQuery) -> None:
         await cb.answer("⚠️ Stok olinmadi, keyinroq urinib ko‘ring.", show_alert=True)
         return
     db.add_history(st)
-    if await safe_edit(cb, stock_card(st), stock_kb()):
+    in_group = cb.message.chat.type != "private"
+    if await safe_edit(cb, stock_card(st), stock_kb(group=in_group)):
         await cb.answer("🔄 Yangilandi!")
     else:
         await cb.answer("Stok o‘zgarmagan.")
@@ -623,180 +637,6 @@ async def btn_history(message: Message) -> None:
     await message.answer(history_text(), reply_markup=history_kb())
 
 
-@router.callback_query(F.data == "hist_refresh")
-async def cb_hist_refresh(cb: CallbackQuery) -> None:
-    st = await get_stock()
-    if st:
-        db.add_history(st)
-    if await safe_edit(cb, history_text(), history_kb()):
-        await cb.answer("🔄 Yangilandi!")
-    else:
-        await cb.answer("O‘zgarish yo‘q.")
-
-
-# ── Biomlar ──
-def biomes_text() -> str:
-    lines = []
-    for w in WORLDS:
-        rows = db.last_history(1, world=w)
-        if rows:
-            r = rows[0]
-            lines.append(f"🌐 <b>{E(w)}</b>: {E(r['name'])} ({E(r['rarity'])}) — {ago_str(r['appeared_at'])}")
-        else:
-            lines.append(f"🌐 <b>{E(w)}</b>: hali paydo bo‘lmagan")
-    return "🌐 | <b>BIOMLAR BO‘YICHA OXIRGI PAYDO BO‘LISHLAR:</b>\n\n<blockquote>" + "\n".join(lines) + "</blockquote>"
-
-
-def biomes_kb() -> InlineKeyboardMarkup:
-    rows, row = [], []
-    for i, w in enumerate(WORLDS):
-        row.append(InlineKeyboardButton(text=f"🌐 {w}", callback_data=f"bio:{i}"))
-        if len(row) == 2:
-            rows.append(row)
-            row = []
-    if row:
-        rows.append(row)
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-@router.message(F.text == BTN_BIOMES)
-async def btn_biomes(message: Message) -> None:
-    if not await guard(message):
-        return
-    await message.answer(biomes_text(), reply_markup=biomes_kb())
-
-
-@router.callback_query(F.data.startswith("bio:"))
-async def cb_biome(cb: CallbackQuery) -> None:
-    try:
-        world = WORLDS[int(cb.data.split(":")[1])]
-    except (ValueError, IndexError):
-        await cb.answer()
-        return
-    rows = db.last_history(8, world=world)
-    if rows:
-        body = "\n".join(
-            f"🥚 {E(r['name'])} — ✨ {E(r['rarity'])} · 🕒 {ts_str(r['appeared_at'])} ({ago_str(r['appeared_at'])})"
-            for r in rows
-        )
-    else:
-        body = "Bu biomda hali paydo bo‘lishlar qayd etilmagan."
-    kb = InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text="⬅️ Biomlar", callback_data="bio_back")]]
-    )
-    await safe_edit(cb, f"🌐 | <b>{E(world).upper()} — oxirgi paydo bo‘lishlar:</b>\n\n<blockquote>{body}</blockquote>", kb)
-    await cb.answer()
-
-
-@router.callback_query(F.data == "bio_back")
-async def cb_bio_back(cb: CallbackQuery) -> None:
-    await safe_edit(cb, biomes_text(), biomes_kb())
-    await cb.answer()
-
-
-# ── Bot sozlamalari ──
-def _count(sel: list) -> str:
-    return f"{len(sel)} ta tanlangan" if sel else "barchasi"
-
-
-def settings_text(user: dict) -> str:
-    return (
-        "⚙️ | <b>BOT SOZLAMALARI</b>\n\n<blockquote>"
-        f"🔔 | Avto-stok: {'yoqilgan ✅' if user['auto'] else 'o‘chirilgan ❌'}\n"
-        f"🥚 | Tuxumlar: {_count(user['eggs'])}\n"
-        f"✨ | Noyoblik: {_count(user['rarities'])}\n"
-        f"🌐 | Biomlar: {_count(user['biomes'])}\n"
-        "🌍 | Til: 🇺🇿 O‘zbekcha"
-        "</blockquote>\n"
-        "ℹ️ | Filtr bo‘sh bo‘lsa — shu bo‘lim bo‘yicha barcha stoklar haqida xabar olasiz. "
-        "Bir nechta bo‘limda tanlov bo‘lsa, hammasi bir vaqtda mos kelishi kerak."
-    )
-
-
-def settings_kb() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text="🥚 Kerakli tuxumlar", callback_data="set:eggs")],
-            [InlineKeyboardButton(text="✨ Noyoblik", callback_data="set:rar"),
-             InlineKeyboardButton(text="🌐 Biomlar", callback_data="set:bio")],
-            [InlineKeyboardButton(text="🌍 Til: 🇺🇿 O‘zbekcha", callback_data="set:lang")],
-            [InlineKeyboardButton(text="🧹 Filtrlarni tozalash", callback_data="set:clear")],
-        ]
-    )
-
-
-FILTERS = {  # kalit → (baza ustuni, variantlar, sarlavha)
-    "e": ("eggs", EGG_NAMES, "🥚 | <b>Kerakli tuxumlarni tanlang:</b>"),
-    "r": ("rarities", RARITIES, "✨ | <b>Noyoblik darajasini tanlang:</b>"),
-    "b": ("biomes", WORLDS, "🌐 | <b>Biomlarni tanlang:</b>"),
-}
-SET_TO_FILTER = {"eggs": "e", "rar": "r", "bio": "b"}
-
-
-def toggle_kb(key: str, selected: list) -> InlineKeyboardMarkup:
-    _, options, _ = FILTERS[key]
-    rows, row = [], []
-    for i, opt in enumerate(options):
-        mark = "✅" if opt in selected else "▫️"
-        row.append(InlineKeyboardButton(text=f"{mark} {opt}", callback_data=f"tg:{key}:{i}"))
-        if len(row) == 2:
-            rows.append(row)
-            row = []
-    if row:
-        rows.append(row)
-    rows.append([InlineKeyboardButton(text="⬅️ Orqaga", callback_data="set:main")])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-@router.message(F.text == BTN_SETTINGS)
-async def btn_settings(message: Message) -> None:
-    if not await guard(message):
-        return
-    user = db.get_user(message.from_user.id)
-    await message.answer(settings_text(user), reply_markup=settings_kb())
-
-
-@router.callback_query(F.data.startswith("set:"))
-async def cb_settings(cb: CallbackQuery) -> None:
-    uid = cb.from_user.id
-    action = cb.data.split(":")[1]
-    user = db.get_user(uid)
-
-    if action == "main":
-        await safe_edit(cb, settings_text(user), settings_kb())
-        # «Stok» kartochkasidagi tugmadan kelsa ham, sozlamalar xuddi shu xabarda ochiladi
-    elif action in SET_TO_FILTER:
-        key = SET_TO_FILTER[action]
-        col, _, title = FILTERS[key]
-        await safe_edit(cb, title + "\n\nBelgilangan = bildirishnoma keladi.", toggle_kb(key, user[col]))
-    elif action == "lang":
-        await cb.answer("Hozircha faqat o‘zbek tili mavjud 🇺🇿", show_alert=True)
-        return
-    elif action == "clear":
-        db.clear_filters(uid)
-        await safe_edit(cb, settings_text(db.get_user(uid)), settings_kb())
-        await cb.answer("🧹 Filtrlar tozalandi!")
-        return
-    await cb.answer()
-
-
-@router.callback_query(F.data.startswith("tg:"))
-async def cb_toggle(cb: CallbackQuery) -> None:
-    try:
-        _, key, idx = cb.data.split(":")
-        col, options, title = FILTERS[key]
-        value = options[int(idx)]
-    except (ValueError, KeyError, IndexError):
-        await cb.answer()
-        return
-    uid = cb.from_user.id
-    selected = db.get_user(uid)[col]
-    if value in selected:
-        selected.remove(value)
-    else:
-        selected.append(value)
-    db.set_filter(uid, col, selected)
-    await safe_edit(cb, title + "\n\nBelgilangan = bildirishnoma keladi.", toggle_kb(key, selected))
     await cb.answer()
 
 
@@ -851,6 +691,13 @@ async def main() -> None:
     watcher = asyncio.create_task(stock_watcher(bot))
     try:
         await bot.delete_webhook(drop_pending_updates=True)
+        try:
+            await bot.set_my_commands([
+                BotCommand(command="start", description="Botni ishga tushirish"),
+                BotCommand(command="stock", description="Joriy stokni ko‘rsatish"),
+            ])
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Buyruqlar o‘rnatilmadi: %s", exc)
         log.info("Bot ishga tushdi. Manba: %s", STOCK_SOURCE)
         await dp.start_polling(bot)
     finally:
@@ -862,4 +709,3 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
- 
