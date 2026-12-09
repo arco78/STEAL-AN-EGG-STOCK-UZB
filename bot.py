@@ -19,6 +19,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
+import subprocess
+
+try:  # requirements.txt kerak bo'lmasligi uchun: aiogram bo'lmasa o'zi o'rnatadi
+    import aiogram  # noqa: F401
+except ImportError:
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "aiogram>=3.13,<4"])
+
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -59,8 +66,8 @@ GAME_NAME = os.getenv("GAME_NAME", "Steal an Egg")
 CHANNEL_ID = os.getenv("CHANNEL_ID", "@your_channel")
 CHANNEL_URL = os.getenv("CHANNEL_URL", "https://t.me/your_channel")
 CHANNEL_TITLE = os.getenv("CHANNEL_TITLE", "Steal an Egg • Kanal")
-CHAT_ID = os.getenv("CHAT_ID", "@your_chat")
-CHAT_URL = os.getenv("CHAT_URL", "https://t.me/your_chat")
+CHAT_ID = os.getenv("CHAT_ID", "@stealegguzbchat")
+CHAT_URL = os.getenv("CHAT_URL", "https://t.me/stealegguzbchat")
 CHAT_TITLE = os.getenv("CHAT_TITLE", "Steal an Egg • Chat")
 
 BANNER_PATH = os.getenv("BANNER_PATH", "banner.jpg")  # bo'lmasa — oddiy matn
@@ -74,8 +81,12 @@ POLL_SECONDS = int(os.getenv("POLL_SECONDS", "20"))
 DB_PATH = os.getenv("DB_PATH", "bot.db")
 
 # Premium (custom) emojilar: {"🥚": "5368324170671202286", ...}
-OWNER_ID = int(os.getenv("OWNER_ID", "0") or 0)  # emoji ID larni saqlay oladigan egasi
+OWNER_ID = int(os.getenv("OWNER_ID", "6546431946") or 6546431946)  # emoji ID larni saqlay oladigan egasi
 EMOJI_FILE = os.getenv("EMOJI_FILE", "emojis.json")
+# Render'da fayl o'chib ketmasligi uchun ID larni shu yerga ham yozib qo'yishingiz mumkin:
+PREMIUM_EMOJIS: dict = {
+    # "🥚": "5368324170671202286",
+}
 
 TZ = timezone(timedelta(hours=5))  # O'zbekiston vaqti
 
@@ -409,11 +420,11 @@ _emoji_re: Optional[re.Pattern] = None
 def load_emojis() -> None:
     """emojis.json dan {oddiy_emoji: custom_emoji_id} xaritasini yuklaydi."""
     global _emoji_map, _emoji_re
-    data: dict = {}
+    data: dict = dict(PREMIUM_EMOJIS)
     p = Path(EMOJI_FILE)
     if p.exists():
         try:
-            data = json.loads(p.read_text(encoding="utf-8"))
+            data.update(json.loads(p.read_text(encoding="utf-8")))
         except (OSError, ValueError) as exc:
             log.warning("%s o‘qilmadi: %s", EMOJI_FILE, exc)
     variants: dict = {}
@@ -531,7 +542,7 @@ async def cb_check_sub(cb: CallbackQuery) -> None:
         try:
             await safe_edit(cb, gate_text(again=True), gate_kb())
         except TelegramBadRequest:
-            pass
+                  pass
 
 
 # ── Stokni ko'rish ──
