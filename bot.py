@@ -542,7 +542,7 @@ async def cb_check_sub(cb: CallbackQuery) -> None:
         try:
             await safe_edit(cb, gate_text(again=True), gate_kb())
         except TelegramBadRequest:
-                  pass
+                   pass
 
 
 # ── Stokni ko'rish ──
@@ -833,6 +833,18 @@ async def main() -> None:
     if not BOT_TOKEN:
         sys.exit("BOT_TOKEN topilmadi. .env faylini to‘ldiring (.env.example ga qarang).")
     load_emojis()
+    runner = None
+    if os.getenv("PORT"):  # Render "Web Service" uchun: kichik health-server (port ochiq tursin)
+        from aiohttp import web
+
+        async def ok(_request):
+            return web.Response(text="OK")
+
+        app = web.Application()
+        app.router.add_get("/", ok)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        await web.TCPSite(runner, "0.0.0.0", int(os.environ["PORT"])).start()
     bot = PremiumBot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher()
     dp.include_router(router)
@@ -844,7 +856,10 @@ async def main() -> None:
     finally:
         watcher.cancel()
         await bot.session.close()
+        if runner:
+            await runner.cleanup()
 
 
 if __name__ == "__main__":
     asyncio.run(main())
+ 
