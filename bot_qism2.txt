@@ -95,8 +95,9 @@ async def btn_stock(message: Message) -> None:
 
 
 @router.message(Command("stock"))
+@router.message(F.text.func(lambda t: t.strip().lower() in ("stock", "stok")))
 async def cmd_stock(message: Message) -> None:
-    """/stock — chatda (guruhda ham) joriy stokni chiqaradi."""
+    """/stock yoki oddiy 'stock' / 'stok' — chatda (guruhda ham) joriy stokni chiqaradi."""
     is_private = message.chat.type == "private"
     if is_private and not await guard(message):
         return
