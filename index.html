@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stok kuzatuvchi</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #0f1218);
+    --card: var(--tg-theme-secondary-bg-color, #1a1f2b);
+    --text: var(--tg-theme-text-color, #f2f4f8);
+    --hint: var(--tg-theme-hint-color, #8d96a8);
+    --accent: var(--tg-theme-button-color, #3b82f6);
+    --accent-text: var(--tg-theme-button-text-color, #fff);
+    --line: rgba(255,255,255,.08);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--hint); font-size: 13px; margin-bottom: 14px; }
+  .tabs { display: flex; gap: 6px; background: var(--card); padding: 4px; border-radius: 12px; margin-bottom: 14px; }
+  .tab { flex: 1; border: 0; background: transparent; color: var(--hint); padding: 10px 4px;
+    border-radius: 9px; font: inherit; font-size: 14px; cursor: pointer; }
+  .tab.on { background: var(--accent); color: var(--accent-text); }
+  .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .name { font-size: 22px; font-weight: 700; margin-bottom: 2px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: .4px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
+  .row span:first-child { color: var(--hint); }
+  .row b { text-align: right; }
+  .timer { font-variant-numeric: tabular-nums; }
+  button.main { width: 100%; border: 0; background: var(--accent); color: var(--accent-text);
+    padding: 13px; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.main:active { opacity: .8; }
+  .item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
+  .item:first-child { border-top: 0; }
+  .item small { color: var(--hint); display: block; font-size: 12px; }
+  .upd { color: var(--hint); font-size: 12px; text-align: center; margin: 10px 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip { border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 7px 12px; border-radius: 99px; font: inherit; font-size: 14px; cursor: pointer; }
+  .chip.on { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+  .empty, .err { color: var(--hint); text-align: center; padding: 22px 0; }
+  .err { color: #f87171; }
+  .demo { font-size: 12px; color: #fbbf24; text-align: center; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<h1 id="title">🥚 Steal an Egg — Stok</h1>
+<div class="sub">O‘yindagi joriy stokni kuzating</div>
+<div id="demo" class="demo" hidden>⚠️ Demo rejim: haqiqiy stok manbai ulanmagan</div>
+
+<div class="tabs">
+  <button class="tab on" data-tab="stock">📊 Stok</button>
+  <button class="tab" data-tab="history">🕒 Tarix</button>
+  <button class="tab" data-tab="biomes">🌐 Biomlar</button>
+</div>
+
+<div id="view"></div>
+
+<script>
+/* ───────── SOZLAMALAR ───────── */
+// Haqiqiy stok manbai (JSON): {"name","world","rarity","income","speed","appeared_at","expires_at"} (vaqt — soniyalarda)
+// Bo'sh qoldirsangiz — demo (simulyatsiya) ishlaydi.
+const API_URL = "";
+const SLOT_SECONDS = 300;      // demo: stok necha sekundda almashadi
+const REFRESH_SECONDS = 20;    // avtomatik yangilash
+
+const CATALOG = [
+  {name:"Basic Chick",     world:"Farm",    rarity:"COMMON",    income:"$5K/s",   speed:"1K"},
+  {name:"Meadow Fox",      world:"Farm",    rarity:"RARE",      income:"$80K/s",  speed:"5K"},
+  {name:"Sand Scarab",     world:"Desert",  rarity:"COMMON",    income:"$12K/s",  speed:"2K"},
+  {name:"Dune Sphinx",     world:"Desert",  rarity:"EPIC",      income:"$3M/s",   speed:"40K"},
+  {name:"Coral Turtle",    world:"Ocean",   rarity:"RARE",      income:"$150K/s", speed:"8K"},
+  {name:"Abyss Leviathan", world:"Ocean",   rarity:"LEGENDARY", income:"$90M/s",  speed:"2M"},
+  {name:"Magma Drake",     world:"Volcano", rarity:"EPIC",      income:"$5M/s",   speed:"60K"},
+  {name:"Inferno Phoenix", world:"Volcano", rarity:"MYTHIC",    income:"$600M/s", speed:"20M"},
+  {name:"Star Jellyfish",  world:"Aliens",  rarity:"LEGENDARY", income:"$120M/s", speed:"5M"},
+  {name:"Nebula Wolf",     world:"Aliens",  rarity:"MYTHIC",    income:"$800M/s", speed:"40M"},
+  {name:"Aurora Stag",     world:"Aliens",  rarity:"SECRET",    income:"$1.2B/s", speed:"150B"},
+  {name:"Void Serpent",    world:"Aliens",  rarity:"SECRET",    income:"$2.5B/s", speed:"300B"}
+];
+const WEIGHT = {COMMON:40, RARE:25, EPIC:15, LEGENDARY:10, MYTHIC:6, SECRET:4};
+const COLORS = {COMMON:"#94a3b8", RARE:"#38bdf8", EPIC:"#a78bfa", LEGENDARY:"#fbbf24", MYTHIC:"#f472b6", SECRET:"#f87171"};
+const WORLDS = [...new Set(CATALOG.map(c => c.world))].sort();
+
+/* ───────── TELEGRAM ───────── */
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+/* ───────── YORDAMCHI ───────── */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2, "0");
+const hms = ts => { const d = new Date(ts * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const nowSec = () => Math.floor(Date.now() / 1000);
+const ago = ts => { const d = Math.max(0, nowSec() - ts);
+  if (d < 60) return "hozirgina"; if (d < 3600) return Math.floor(d/60) + " daq oldin";
+  if (d < 86400) return Math.floor(d/3600) + " soat oldin"; return Math.floor(d/86400) + " kun oldin"; };
+const badge = r => `<span class="badge" style="background:${COLORS[r]||"#64748b"}22;color:${COLORS[r]||"#94a3b8"}">${esc(r)}</span>`;
+
+function rng(seed) { // mulberry32
+  return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function simSlot(slot) {
+  const r = rng(slot);
+  const total = CATALOG.reduce((s, c) => s + WEIGHT[c.rarity], 0);
+  let x = r() * total, item = CATALOG[0];
+  for (const c of CATALOG) { x -= WEIGHT[c.rarity]; if (x <= 0) { item = c; break; } }
+  const start = slot * SLOT_SECONDS;
+  return {...item, id: String(slot), appeared_at: start, expires_at: start + SLOT_SECONDS};
+}
+
+/* ───────── MA'LUMOT ───────── */
+let current = null, history = [], tab = "stock", biome = null, lastUpdate = 0, error = "";
+
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem("stock_history") || "[]"); } catch (e) { return []; }
+}
+function saveHistory() {
+  try { localStorage.setItem("stock_history", JSON.stringify(history.slice(0, 50))); } catch (e) {}
+}
+function pushHistory(st) {
+  if (history.some(h => h.id === st.id)) return;
+  history.unshift(st);
+  history.sort((a, b) => b.appeared_at - a.appeared_at);
+  saveHistory();
+}
+
+async function fetchStock() {
+  if (!API_URL) {
+    $("#demo").hidden = false;
+    const slot = Math.floor(nowSec() / SLOT_SECONDS);
+    if (!history.length) for (let i = 9; i >= 1; i--) pushHistory(simSlot(slot - i));
+    return simSlot(slot);
+  }
+  const res = await fetch(API_URL, {cache: "no-store"});
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const d = await res.json();
+  const at = Number(d.appeared_at || nowSec());
+  return {id: String(d.id || d.name + ":" + at), name: d.name, world: d.world || "Noma’lum",
+    rarity: String(d.rarity || "COMMON").toUpperCase(), income: d.income || "—", speed: d.speed || "—",
+    appeared_at: at, expires_at: Number(d.expires_at || at + 300)};
+}
+
+async function refresh(manual) {
+  try {
+    error = "";
+    current = await fetchStock();
+    pushHistory(current);
+    lastUpdate = nowSec();
+    if (manual && tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
+  } catch (e) {
+    error = "⚠️ Stok ma’lumotini olib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.";
+  }
+  render();
+}
+
+/* ───────── KO'RINISH ───────── */
+function leftText(st) {
+  const s = st.expires_at - nowSec();
+  if (s <= 0) return "tugagan";
+  return `${Math.floor(s / 60)}:${pad(s % 60)}`;
+}
+
+function renderStock() {
+  if (error) return `<div class="err">${esc(error)}</div><button class="main" id="refresh">🔄 Yangilash</button>`;
+  if (!current) return `<div class="empty">Yuklanmoqda…</div>`;
+  const c = current;
+  return `
+    <div class="card">
+      <div class="name">🥚 ${esc(c.name)}</div>
+      ${badge(c.rarity)}
+      <div style="margin-top:10px">
+        <div class="row"><span>🌐 Dunyo</span><b>${esc(c.world)}</b></div>
+        <div class="row"><span>⏱️ Xaritada</span><b class="timer" id="left">${leftText(c)}</b></div>
+        <div class="row"><span>💰 Daromad</span><b>~${esc(c.income)}</b></div>
+        <div class="row"><span>👟 Tavsiya etilgan tezlik</span><b>${esc(c.speed)}</b></div>
+      </div>
+    </div>
+    <button class="main" id="refresh">🔄 Yangilash</button>
+    <div class="upd">🕒 Yangilangan: ${hms(lastUpdate)}</div>`;
+}
+
+function itemHtml(h) {
+  return `<div class="item"><div><b>🥚 ${esc(h.name)}</b><small>🌐 ${esc(h.world)} · ${hms(h.appeared_at)} (${ago(h.appeared_at)})</small></div>${badge(h.rarity)}</div>`;
+}
+
+function renderHistory() {
+  if (!history.length) return `<div class="empty">Hozircha tarix bo‘sh.</div>`;
+  return `<div class="card">${history.slice(0, 20).map(itemHtml).join("")}</div>`;
+}
+
+function renderBiomes() {
+  const chips = WORLDS.map(w => `<button class="chip ${biome === w ? "on" : ""}" data-biome="${esc(w)}">🌐 ${esc(w)}</button>`).join("");
+  let body;
+  if (biome) {
+    const list = history.filter(h => h.world === biome).slice(0, 12);
+    body = list.length ? `<div class="card">${list.map(itemHtml).join("")}</div>` : `<div class="empty">Bu biomda hali paydo bo‘lishlar yo‘q.</div>`;
+  } else {
+    body = `<div class="card">${WORLDS.map(w => {
+      const h = history.find(x => x.world === w);
+      return h ? `<div class="item"><div><b>🌐 ${esc(w)}</b><small>${esc(h.name)} · ${ago(h.appeared_at)}</small></div>${badge(h.rarity)}</div>`
+               : `<div class="item"><div><b>🌐 ${esc(w)}</b><small>hali paydo bo‘lmagan</small></div></div>`;
+    }).join("")}</div>`;
+  }
+  return `<div class="chips">${chips}</div>${body}`;
+}
+
+function render() {
+  $("#view").innerHTML = tab === "stock" ? renderStock() : tab === "history" ? renderHistory() : renderBiomes();
+}
+
+/* ───────── HODISALAR ───────── */
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-tab]");
+  if (t) {
+    tab = t.dataset.tab;
+    document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b === t));
+    return render();
+  }
+  const b = e.target.closest("[data-biome]");
+  if (b) { biome = biome === b.dataset.biome ? null : b.dataset.biome; return render(); }
+  if (e.target.closest("#refresh")) refresh(true);
+});
+
+setInterval(() => {
+  const el = $("#left");
+  if (el && current) el.textContent = leftText(current);
+}, 1000);
+setInterval(() => refresh(false), REFRESH_SECONDS * 1000);
+
+history = loadHistory();
+render();
+refresh(false);
+</script>
+</body>
+</html>
