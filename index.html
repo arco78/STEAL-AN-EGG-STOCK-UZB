@@ -39,7 +39,7 @@
   .wrap {
     max-width: 560px;
     margin: 0 auto;
-    padding: 14px 16px calc(98px + env(safe-area-inset-bottom));
+    padding: 14px 16px calc(108px + env(safe-area-inset-bottom));
   }
   .topbar {
     display: flex;
@@ -123,20 +123,27 @@
     padding: 12px 0;
     border-top: 1px solid var(--glass-line);
     font-size: 14px;
+    cursor: pointer;
   }
   .row span:first-child { color: var(--muted); }
   .row b { text-align: right; font-weight: 600; }
   .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, "SF Mono", SFMono-Regular, monospace; }
   .item {
     display: flex;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 0;
     justify-content: space-between;
     align-items: center;
     gap: 10px;
-    padding: 12px 0;
+    padding: 13px 0;
     border-top: 1px solid var(--glass-line);
     color: inherit;
-    text-decoration: none;
+    font: inherit;
+    cursor: pointer;
   }
+  .item:active { opacity: 0.72; }
   .item:first-child { border-top: 0; padding-top: 2px; }
   .item:last-child { padding-bottom: 2px; }
   .item small { color: var(--muted); display: block; font-size: 12px; margin-top: 2px; }
@@ -146,13 +153,15 @@
     border: 1px solid rgba(255,255,255,0.12);
     background: rgba(255,255,255,0.06);
     color: #d6dce6;
-    padding: 8px 14px;
+    padding: 8px 13px;
     border-radius: 999px;
     font: inherit;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
+    white-space: nowrap;
   }
+  .chip:active { transform: scale(0.96); }
   .chip.on {
     background: linear-gradient(180deg, #2794ff, #0a84ff);
     color: #fff;
@@ -161,7 +170,88 @@
   .sec-title { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 6px 8px; }
   .empty, .err { color: var(--muted); text-align: center; padding: 28px 0; font-size: 14px; }
   .err { color: #fca5a5; }
-  .note { font-size: 12px; color: #fbbf24; margin: 0 0 12px; text-align: center; }
+  .footer-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px 0;
+    font-size: 12px;
+    color: var(--dim);
+  }
+  .footer-btn {
+    border: 0;
+    background: transparent;
+    color: var(--dim);
+    font: inherit;
+    font-size: 12px;
+    padding: 6px 4px;
+    cursor: pointer;
+  }
+  .footer-btn:hover { color: #cbd3df; }
+  .adm-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(10, 132, 255, 0.16), rgba(10, 132, 255, 0.06));
+    border: 1px solid rgba(10, 132, 255, 0.35);
+    font-size: 12px;
+  }
+  .adm-btn {
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    padding: 7px 12px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .adm-btn.primary {
+    background: linear-gradient(180deg, #2794ff, #0a84ff);
+    border-color: rgba(255,255,255,0.28);
+  }
+  .adm-btn.danger { color: #fca5a5; border-color: rgba(248,113,113,0.35); }
+  .inp, .sel {
+    width: 100%;
+    min-height: 42px;
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(8, 12, 20, 0.6);
+    color: #fff;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 14px;
+    margin-top: 6px;
+  }
+  .field { margin-bottom: 10px; }
+  .field label { font-size: 12px; color: var(--muted); display: block; }
+  .sheet-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(12px);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 16px;
+  }
+  .sheet-bg[hidden] { display: none; }
+  .sheet {
+    width: 100%;
+    max-width: 440px;
+    background: linear-gradient(180deg, rgba(24, 30, 44, 0.94), rgba(13, 18, 28, 0.96));
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 28px;
+    padding: 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.85);
+  }
 
   /* Floating iOS 27 Liquid Glass Bottom Capsule Dock (ONLY Stok, Tarix, Biyom) */
   .dock-wrap {
@@ -224,8 +314,13 @@
     <button class="refresh-pill" id="refreshTop">Yangilash</button>
   </header>
 
-  <div id="demo" class="note" hidden>Demo rejim: API topilmadi, simulyatsiya ko‘rsatilmoqda</div>
+  <div id="adminBanner" hidden></div>
   <main id="view"></main>
+
+  <footer class="footer-bar">
+    <button class="footer-btn" id="soundToggle">Ovoz: yoniq</button>
+    <button class="footer-btn" id="ownerOpen">Boshqaruv</button>
+  </footer>
 </div>
 
 <div class="dock-wrap">
@@ -245,20 +340,125 @@
   </nav>
 </div>
 
+<div class="sheet-bg" id="ownerSheet" hidden>
+  <div class="sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <b style="font-size:17px">Egasi kirishi</b>
+      <button class="adm-btn" id="ownerClose">Yopish</button>
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 12px">
+      Kanallar, majburiy /start va noyoblik sozlamalari faqat bot egasi uchun.
+    </p>
+    <div class="field">
+      <label for="ownerUser">Telegram username</label>
+      <input class="inp mono" id="ownerUser" placeholder="ra1kxim">
+    </div>
+    <div id="ownerErr" style="font-size:12px;color:#fca5a5;margin-bottom:10px"></div>
+    <button class="adm-btn primary" style="width:100%;min-height:44px" id="ownerSubmit">Ochish</button>
+  </div>
+</div>
+
 <script>
 const SAME_ORIGIN_API = location.protocol.startsWith("http");
 const SLOT_SECONDS = 300;
 const REFRESH_SECONDS = 20;
+const OWNER_USER = "ra1kxim";
 
-const CATALOG = [{"name":"Basic Chick","world":"Farm","rarity":"COMMON","income":"$5K/s","speed":"1K"},{"name":"Meadow Fox","world":"Farm","rarity":"RARE","income":"$80K/s","speed":"5K"},{"name":"Sand Scarab","world":"Desert","rarity":"COMMON","income":"$12K/s","speed":"2K"},{"name":"Dune Sphinx","world":"Desert","rarity":"EPIC","income":"$3M/s","speed":"40K"},{"name":"Coral Turtle","world":"Ocean","rarity":"RARE","income":"$150K/s","speed":"8K"},{"name":"Abyss Leviathan","world":"Ocean","rarity":"LEGENDARY","income":"$90M/s","speed":"2M"},{"name":"Magma Drake","world":"Volcano","rarity":"EPIC","income":"$5M/s","speed":"60K"},{"name":"Inferno Phoenix","world":"Volcano","rarity":"MYTHIC","income":"$600M/s","speed":"20M"},{"name":"Star Jellyfish","world":"Aliens","rarity":"LEGENDARY","income":"$120M/s","speed":"5M"},{"name":"Nebula Wolf","world":"Aliens","rarity":"MYTHIC","income":"$800M/s","speed":"40M"},{"name":"Aurora Stag","world":"Aliens","rarity":"SECRET","income":"$1.2B/s","speed":"150B"},{"name":"Void Serpent","world":"Aliens","rarity":"SECRET","income":"$2.5B/s","speed":"300B"}];
+const CATALOG = [{"name":"Forest Chick","world":"Forest","rarity":"COMMON","income":"$5K/s","speed":"Yo‘q"},{"name":"Moss Hare","world":"Forest","rarity":"RARE","income":"$28K/s","speed":"Yo‘q"},{"name":"Lake Duckling","world":"Lake","rarity":"COMMON","income":"$14K/s","speed":"900"},{"name":"Golden Swan","world":"Lake","rarity":"RARE","income":"$85K/s","speed":"900"},{"name":"Sand Scarab","world":"Desert","rarity":"COMMON","income":"$40K/s","speed":"10K"},{"name":"Dune Scorpion","world":"Desert","rarity":"EPIC","income":"$420K/s","speed":"10K"},{"name":"Jungle Parrot","world":"Jungle","rarity":"COMMON","income":"$95K/s","speed":"40K"},{"name":"Emerald Tiger","world":"Jungle","rarity":"RARE","income":"$820K/s","speed":"40K"},{"name":"Frost Penguin","world":"Snow","rarity":"RARE","income":"$1.4M/s","speed":"170K"},{"name":"Glacier Yeti","world":"Snow","rarity":"EPIC","income":"$6M/s","speed":"170K"},{"name":"Magma Pup","world":"Volcano","rarity":"EPIC","income":"$12M/s","speed":"700K"},{"name":"Hellfire Cerberus","world":"Volcano","rarity":"LEGENDARY","income":"$48M/s","speed":"700K"},{"name":"Abyss Angler","world":"Abyss Ocean","rarity":"EPIC","income":"$25M/s","speed":"2.5M"},{"name":"Beluga Sovereign","world":"Abyss Ocean","rarity":"LEGENDARY","income":"$95M/s","speed":"2.5M"},{"name":"Amber Raptor","world":"Prehistoric","rarity":"LEGENDARY","income":"$140M/s","speed":"18M"},{"name":"Apex T-Rex","world":"Prehistoric","rarity":"MYTHIC","income":"$420M/s","speed":"18M"},{"name":"Thunder Ram","world":"Stormlands","rarity":"LEGENDARY","income":"$290M/s","speed":"150M"},{"name":"Tempest Bull","world":"Stormlands","rarity":"MYTHIC","income":"$720M/s","speed":"150M"},{"name":"Star Jellyfish","world":"Cosmic","rarity":"LEGENDARY","income":"$500M/s","speed":"700M"},{"name":"Cosmic Skeleton","world":"Cosmic","rarity":"MYTHIC","income":"$950M/s","speed":"700M"},{"name":"Sakura Kitsune","world":"Cherry Blossom","rarity":"MYTHIC","income":"$1.2B/s","speed":"2.5B"},{"name":"Oni Tiger","world":"Cherry Blossom","rarity":"SECRET","income":"$2.1B/s","speed":"2.5B"},{"name":"Jade Sentinel","world":"Titan Temple","rarity":"MYTHIC","income":"$1.8B/s","speed":"7B"},{"name":"Gorilla King","world":"Titan Temple","rarity":"SECRET","income":"$3.2B/s","speed":"7B"},{"name":"ArchAngel","world":"Angels & Demons","rarity":"MYTHIC","income":"$2.6B/s","speed":"20B"},{"name":"World Burner","world":"Angels & Demons","rarity":"SECRET","income":"$4.8B/s","speed":"20B"},{"name":"Fae Stag","world":"Enchanted Forest","rarity":"MYTHIC","income":"$3.5B/s","speed":"50B"},{"name":"Celestial Sunlion","world":"Enchanted Forest","rarity":"SECRET","income":"$6.4B/s","speed":"50B"},{"name":"Nebula Wolf","world":"Alien Planet","rarity":"MYTHIC","income":"$5.2B/s","speed":"150B"},{"name":"Obsidian Rex","world":"Alien Planet","rarity":"SECRET","income":"$9.5B/s","speed":"150B"},{"name":"Permafrost Mammoth","world":"Tundra","rarity":"MYTHIC","income":"$7.8B/s","speed":"300B"},{"name":"Tundra Sovereign","world":"Tundra","rarity":"SECRET","income":"$14B/s","speed":"300B"}];
 let CONFIG = {"rarity_order":["SECRET","MYTHIC","LEGENDARY","EPIC","RARE","COMMON"],"rarity_weights":{"COMMON":40,"RARE":25,"EPIC":15,"LEGENDARY":10,"MYTHIC":6,"SECRET":4},"min_rarity_app":"COMMON","min_rarity_group":"SECRET","min_rarity_auto":"RARE","show_below_threshold":true,"sort_mode":"rarity_desc","pinned_eggs":[]};
 const WEIGHT = CONFIG.rarity_weights;
 const COLORS = {COMMON:"#94a3b8", RARE:"#38bdf8", EPIC:"#a78bfa", LEGENDARY:"#f59e0b", MYTHIC:"#f472b6", SECRET:"#f87171"};
 const RARITY_UZ = {COMMON:"Oddiy", RARE:"Noyob", EPIC:"Epik", LEGENDARY:"Afsonaviy", MYTHIC:"Mifik", SECRET:"Maxfiy"};
-const WORLDS = [...new Set(CATALOG.map(c => c.world))].sort();
+const BIOMES = [{"name":"Forest","speed":"Yo‘q (boshlang‘ich hudud)","speedValue":0,"guardian":"Chicken"},{"name":"Lake","speed":"900","speedValue":900,"guardian":"Swan"},{"name":"Desert","speed":"10K","speedValue":10000,"guardian":"Scorpion"},{"name":"Jungle","speed":"40K","speedValue":40000,"guardian":"Tiger"},{"name":"Snow","speed":"170K","speedValue":170000,"guardian":"Yeti"},{"name":"Volcano","speed":"700K","speedValue":700000,"guardian":"Cerberus"},{"name":"Abyss Ocean","speed":"2.5M","speedValue":2500000,"guardian":"Beluga Whale"},{"name":"Prehistoric","speed":"18M","speedValue":18000000,"guardian":"T-Rex"},{"name":"Stormlands","speed":"150M","speedValue":150000000,"guardian":"Tempest Bull"},{"name":"Cosmic","speed":"700M","speedValue":700000000,"guardian":"Cosmic Skeleton Boss"},{"name":"Cherry Blossom","speed":"2.5B","speedValue":2500000000,"guardian":"Oni Tiger"},{"name":"Titan Temple","speed":"7B","speedValue":7000000000,"guardian":"Gorilla King"},{"name":"Angels & Demons","speed":"20B","speedValue":20000000000,"guardian":"ArchAngel, World Burner"},{"name":"Enchanted Forest","speed":"50B","speedValue":50000000000,"guardian":"Celestial Sunlion"},{"name":"Alien Planet","speed":"150B","speedValue":150000000000,"guardian":"Obsidian Rex"},{"name":"Tundra","speed":"300B","speedValue":300000000000,"guardian":"Limited time","limited":true}];
+const WORLD_UZ = Object.fromEntries(BIOMES.map(b => [b.name, b.name]));
+const WORLDS = BIOMES.map(b => b.name);
+const biomeInfo = w => BIOMES.find(b => b.name === w);
 
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
+const TG_INIT_DATA = (tg && tg.initData) ? tg.initData : "";
+
+/* ─── Web Audio API Custom Sound Engine ─── */
+let actx = null;
+let muted = false;
+try { muted = localStorage.getItem("steal_egg_muted") === "1"; } catch (e) {}
+function getCtx() {
+  if (muted) return null;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!actx) actx = new AC();
+    if (actx.state === "suspended") actx.resume();
+    return actx;
+  } catch (e) { return null; }
+}
+function tone(freq, endFreq, off, dur, type, peak) {
+  const c = getCtx(); if (!c) return;
+  const t = c.currentTime + off;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type || "sine";
+  o.frequency.setValueAtTime(Math.max(40, freq), t);
+  if (endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak || 0.09, t + Math.min(0.018, dur * 0.25));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(c.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(off, dur, freq, q, peak, ftype) {
+  const c = getCtx(); if (!c) return;
+  const t = c.currentTime + off;
+  const len = Math.max(1, Math.floor(c.sampleRate * dur));
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const s = c.createBufferSource(); s.buffer = buf;
+  const f = c.createBiquadFilter(); f.type = ftype || "bandpass"; f.frequency.setValueAtTime(freq, t); f.Q.setValueAtTime(q || 2, t);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak || 0.05, t + Math.min(0.02, dur * 0.2));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(c.destination);
+  s.start(t); s.stop(t + dur + 0.02);
+}
+function sTab(k) {
+  if (k === "stock") tone(420, 620, 0, 0.09, "sine", 0.1);
+  else if (k === "history") { tone(760, 560, 0, 0.05, "triangle", 0.07); tone(920, 820, 0.045, 0.045, "triangle", 0.05); }
+  else if (k === "biomes") { tone(523, null, 0, 0.12, "sine", 0.07); tone(659, null, 0.04, 0.15, "sine", 0.06); }
+  else tone(440, 560, 0, 0.08, "triangle", 0.07);
+}
+function sRefresh() { tone(523, null, 0, 0.09, "sine", 0.08); tone(659, null, 0.06, 0.1, "sine", 0.08); tone(784, null, 0.12, 0.16, "sine", 0.09); }
+function sClose() { tone(440, 260, 0, 0.1, "sine", 0.07); }
+function sOk() { tone(523, null, 0, 0.1, "triangle", 0.08); tone(659, null, 0.07, 0.12, "triangle", 0.08); tone(784, null, 0.14, 0.18, "sine", 0.09); }
+function sErr() { tone(190, 140, 0, 0.14, "sawtooth", 0.06); tone(155, 115, 0.12, 0.16, "sawtooth", 0.05); }
+function sRarity(r) {
+  const k = String(r).toUpperCase();
+  if (k === "COMMON") tone(250, 195, 0, 0.11, "triangle", 0.09);
+  else if (k === "RARE") tone(523, 554, 0, 0.15, "sine", 0.1);
+  else if (k === "EPIC") { tone(440, null, 0, 0.16, "triangle", 0.08); tone(659, null, 0.06, 0.22, "sine", 0.09); }
+  else if (k === "LEGENDARY") { tone(523, null, 0, 0.14, "triangle", 0.08); tone(659, null, 0.07, 0.16, "triangle", 0.08); tone(784, null, 0.14, 0.24, "sine", 0.1); tone(1046, null, 0.21, 0.34, "sine", 0.09); }
+  else if (k === "MYTHIC") { tone(494, null, 0, 0.24, "sine", 0.08); tone(740, null, 0.06, 0.28, "triangle", 0.08); tone(988, null, 0.12, 0.34, "sine", 0.09); tone(1480, 1520, 0.18, 0.38, "sine", 0.07); }
+  else if (k === "SECRET") { tone(110, 220, 0, 0.34, "sawtooth", 0.045); tone(587, null, 0.08, 0.32, "sine", 0.09); tone(880, null, 0.14, 0.38, "triangle", 0.08); tone(1175, null, 0.2, 0.44, "sine", 0.09); tone(1760, 1820, 0.26, 0.46, "sine", 0.07); noise(0.12, 0.28, 3600, 3, 0.04, "highpass"); }
+}
+function sBiome(w) {
+  if (w === "Forest") { tone(310, 290, 0, 0.09, "sine", 0.11); tone(415, 390, 0.07, 0.09, "sine", 0.09); tone(1420, 1980, 0.14, 0.09, "sine", 0.06); }
+  else if (w === "Lake") { tone(523, 660, 0, 0.14, "sine", 0.08); tone(659, 880, 0.07, 0.16, "sine", 0.075); noise(0, 0.24, 900, 2, 0.04, "lowpass"); }
+  else if (w === "Desert") { tone(330, 349, 0, 0.18, "sawtooth", 0.045); tone(349, 311, 0.11, 0.24, "triangle", 0.08); noise(0, 0.22, 1200, 4, 0.04, "bandpass"); }
+  else if (w === "Jungle") { tone(190, 120, 0, 0.11, "sine", 0.13); tone(260, 165, 0.1, 0.12, "sine", 0.12); tone(1100, 1480, 0.17, 0.08, "triangle", 0.05); }
+  else if (w === "Snow") { tone(1568, null, 0, 0.22, "sine", 0.065); tone(2093, null, 0.07, 0.26, "sine", 0.055); tone(2637, null, 0.14, 0.32, "sine", 0.04); }
+  else if (w === "Volcano") { tone(115, 52, 0, 0.34, "sawtooth", 0.07); tone(88, 48, 0.04, 0.32, "triangle", 0.11); noise(0.05, 0.28, 2400, 1.2, 0.065, "highpass"); }
+  else if (w === "Abyss Ocean") { tone(220, 140, 0, 0.38, "sine", 0.1); tone(440, 740, 0.08, 0.14, "sine", 0.065); noise(0, 0.36, 480, 1.8, 0.06, "lowpass"); }
+  else if (w === "Prehistoric") { tone(96, 44, 0, 0.22, "triangle", 0.16); tone(140, 72, 0.16, 0.28, "sawtooth", 0.065); noise(0.12, 0.2, 340, 2.5, 0.05, "lowpass"); }
+  else if (w === "Stormlands") { noise(0, 0.14, 2800, 0.9, 0.09, "highpass"); tone(132, 58, 0.06, 0.34, "sawtooth", 0.06); tone(880, 440, 0.02, 0.08, "square", 0.03); }
+  else if (w === "Cosmic") { tone(196, 200, 0, 0.36, "sine", 0.08); tone(294, 300, 0.05, 0.36, "triangle", 0.06); tone(1175, 1760, 0.1, 0.32, "sine", 0.05); }
+  else if (w === "Cherry Blossom") { tone(587, null, 0, 0.16, "triangle", 0.08); tone(659, null, 0.08, 0.18, "triangle", 0.08); tone(880, null, 0.16, 0.28, "sine", 0.07); tone(1175, null, 0.23, 0.32, "sine", 0.05); }
+  else if (w === "Titan Temple") { tone(165, 161, 0, 0.44, "triangle", 0.11); tone(247, 242, 0.02, 0.4, "sine", 0.075); tone(495, 480, 0.03, 0.34, "sine", 0.045); }
+  else if (w === "Angels & Demons") { tone(98, 65, 0, 0.36, "sawtooth", 0.055); tone(523, null, 0.04, 0.36, "sine", 0.07); tone(784, null, 0.09, 0.38, "triangle", 0.065); tone(1046, 1068, 0.14, 0.4, "sine", 0.055); }
+  else if (w === "Enchanted Forest") { tone(659, null, 0, 0.2, "sine", 0.065); tone(831, null, 0.05, 0.22, "sine", 0.06); tone(988, null, 0.1, 0.25, "triangle", 0.06); tone(1319, null, 0.15, 0.3, "sine", 0.055); tone(1661, null, 0.2, 0.34, "sine", 0.04); }
+  else if (w === "Alien Planet") { tone(640, 1280, 0, 0.15, "sine", 0.08); tone(1220, 480, 0.1, 0.18, "sine", 0.08); tone(780, 1560, 0.2, 0.22, "triangle", 0.06); }
+  else if (w === "Tundra") { noise(0, 0.42, 720, 3.2, 0.07, "bandpass"); tone(1760, 1720, 0.05, 0.3, "sine", 0.055); tone(2349, 2300, 0.14, 0.34, "sine", 0.045); }
+  else tone(520, 660, 0, 0.12, "sine", 0.08);
+}
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -267,6 +467,7 @@ const nowSec = () => Math.floor(Date.now() / 1000);
 const tashkentTime = ts => { const d = new Date((ts + 18000) * 1000); return pad(d.getUTCHours())+":"+pad(d.getUTCMinutes())+":"+pad(d.getUTCSeconds()); };
 const tashkentDate = ts => { const d = new Date((ts + 18000) * 1000); return pad(d.getUTCDate())+"."+pad(d.getUTCMonth()+1)+"."+d.getUTCFullYear(); };
 const tashkentDateTime = ts => tashkentDate(ts) + ", " + tashkentTime(ts);
+const wLabel = w => WORLD_UZ[w] || w;
 const ago = ts => {
   const d = Math.max(0, nowSec() - Math.floor(ts));
   if (d < 60) return d + " soniya oldin";
@@ -294,12 +495,22 @@ function simSlot(slot) {
 }
 
 let current = null, history = [], tab = "stock", biome = null, lastUpdate = 0, error = "";
+let isOwner = false, adminOpen = false, adminChannels = [], adminSettings = null;
 
+function updateSoundBtn() {
+  const el = $("#soundToggle");
+  if (el) el.textContent = muted ? "Ovoz: o‘chiq" : "Ovoz: yoniq";
+}
 function pushHistory(st) {
   if (!st || history.some(h => String(h.id) === String(st.id))) return;
   history.unshift(st);
   history.sort((a, b) => b.appeared_at - a.appeared_at);
-  history = history.slice(0, 50);
+  history = history.slice(0, 60);
+}
+function adminHeaders() {
+  const h = {"Content-Type": "application/json"};
+  if (TG_INIT_DATA) h["X-TG-Init-Data"] = TG_INIT_DATA;
+  return h;
 }
 
 async function fetchAll() {
@@ -312,7 +523,6 @@ async function fetchAll() {
       ]);
       if (sRes.ok) {
         current = await sRes.json();
-        $("#demo").hidden = true;
         if (hRes.ok) {
           const hd = await hRes.json();
           if (Array.isArray(hd.items)) {
@@ -328,21 +538,65 @@ async function fetchAll() {
       }
     } catch (e) {}
   }
-  $("#demo").hidden = false;
   const slot = Math.floor(nowSec() / SLOT_SECONDS);
-  if (!history.length) for (let i = 9; i >= 1; i--) pushHistory(simSlot(slot - i));
+  if (!history.length) for (let i = 20; i >= 1; i--) pushHistory(simSlot(slot - i));
   current = simSlot(slot);
   pushHistory(current);
 }
 
+async function checkOwnerAuto() {
+  if (!SAME_ORIGIN_API || !TG_INIT_DATA) return;
+  try {
+    const r = await fetch("/api/auth/owner", {
+      method: "POST",
+      headers: adminHeaders(),
+      body: JSON.stringify({initData: TG_INIT_DATA}),
+    });
+    if (r.ok) {
+      const d = await r.json();
+      if (d && d.isOwner) {
+        isOwner = true;
+        renderAdminBar();
+      }
+    }
+  } catch (e) {}
+}
+
+async function loadAdminData() {
+  if (!SAME_ORIGIN_API) return;
+  try {
+    const [chRes, stRes] = await Promise.all([
+      fetch("/api/admin/channels", {headers: adminHeaders(), cache: "no-store"}),
+      fetch("/api/admin/settings", {headers: adminHeaders(), cache: "no-store"}),
+    ]);
+    if (chRes.ok) {
+      const d = await chRes.json();
+      adminChannels = d.items || [];
+    }
+    if (stRes.ok) adminSettings = await stRes.json();
+  } catch (e) {}
+}
+
+function renderAdminBar() {
+  const b = $("#adminBanner");
+  if (!b) return;
+  if (!isOwner) { b.hidden = true; return; }
+  b.hidden = false;
+  b.innerHTML = '<div class="adm-bar">'
+    + '<span><b>Egasi:</b> @'+esc(OWNER_USER)+'</span>'
+    + '<button class="adm-btn primary" id="toggleAdmin">'+(adminOpen ? "Yopish" : "Boshqaruv paneli")+'</button>'
+    + '</div>';
+}
+
 async function refresh(manual) {
+  if (manual) sRefresh();
   try {
     error = "";
     await fetchAll();
     lastUpdate = nowSec();
     if (manual && tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
   } catch (e) {
-    error = "Stok ma’lumotini olib bo‘lmadi. Qayta urinib ko‘ring.";
+    error = "Stok ma’lumotini olib bo‘lmadi.";
   }
   render();
 }
@@ -365,24 +619,24 @@ function renderStock() {
   const c = current;
   const circ = (2 * Math.PI * 30).toFixed(2);
   return '<div class="card">'
-    + '<div class="hero-top"><span>'+rarText(c.rarity)+' · '+esc(c.world)+'</span><span class="mono">'+tashkentTime(lastUpdate)+'</span></div>'
-    + '<div class="name">'+esc(c.name)+'</div>'
+    + '<div class="hero-top"><span>'+rarText(c.rarity)+' · '+esc(wLabel(c.world))+'</span><span class="mono">'+tashkentTime(lastUpdate)+'</span></div>'
+    + '<div class="name" data-rarity="'+esc(c.rarity)+'" style="cursor:pointer">'+esc(c.name)+'</div>'
     + '<div class="meta">Toshkent vaqti (UTC+5)</div>'
-    + '<div class="ring-wrap">'
+    + '<div class="ring-wrap" data-rarity="'+esc(c.rarity)+'" style="cursor:pointer">'
     +   '<div class="ring-box"><svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="6"/><circle id="ringArc" cx="36" cy="36" r="30" fill="none" stroke="#0a84ff" stroke-width="6" stroke-linecap="round" stroke-dasharray="'+circ+'" stroke-dashoffset="'+ringOffset(c)+'"/></svg><div class="ring-val mono" id="left">'+leftText(c)+'</div></div>'
     +   '<div class="ring-info"><span>Qachon paydo bo‘ldi</span><b class="mono">'+tashkentDateTime(c.appeared_at)+'</b><span id="ago">'+ago(c.appeared_at)+'</span></div>'
     + '</div>'
-    + '<div class="row"><span>Biyom</span><b>'+esc(c.world)+'</b></div>'
-    + '<div class="row"><span>Daromad</span><b class="mono">~'+esc(c.income)+'</b></div>'
-    + '<div class="row"><span>Tavsiya tezlik</span><b class="mono">'+esc(c.speed)+'</b></div>'
+    + '<div class="row" data-biome="'+esc(c.world)+'"><span>Biyom</span><b>'+esc(wLabel(c.world))+'</b></div>'
+    + '<div class="row" data-rarity="'+esc(c.rarity)+'"><span>Daromad</span><b class="mono">~'+esc(c.income)+'</b></div>'
+    + '<div class="row" data-rarity="'+esc(c.rarity)+'"><span>Tavsiya tezlik</span><b class="mono">'+esc(c.speed)+'</b></div>'
     + '</div>'
     + '<div class="upd mono">Oxirgi tekshiruv: '+tashkentTime(lastUpdate)+'</div>';
 }
 
 function itemHtml(h) {
-  return '<div class="item"><div><b>'+esc(h.name)+'</b>'
-    + '<small>'+esc(h.world)+' · '+tashkentDateTime(h.appeared_at)+' ('+ago(h.appeared_at)+')</small></div>'
-    + '<div style="font-size:12px">'+rarText(h.rarity)+'</div></div>';
+  return '<button class="item" data-rarity="'+esc(h.rarity)+'"><div><b>'+esc(h.name)+'</b>'
+    + '<small>'+esc(wLabel(h.world))+' · '+tashkentDateTime(h.appeared_at)+' ('+ago(h.appeared_at)+')</small></div>'
+    + '<div style="font-size:12px">'+rarText(h.rarity)+'</div></button>';
 }
 
 function rarityScore(r) {
@@ -409,9 +663,7 @@ function renderHistory() {
   const above = sortList(history.filter(h => pinned.has(h.name) || rarityScore(h.rarity) >= minScore));
   const below = sortList(history.filter(h => !pinned.has(h.name) && rarityScore(h.rarity) < minScore));
   let html = "";
-  if (above.length) {
-    html += '<div class="card">'+above.slice(0, 25).map(itemHtml).join("")+'</div>';
-  }
+  if (above.length) html += '<div class="card">'+above.slice(0, 30).map(itemHtml).join("")+'</div>';
   if (CONFIG.show_below_threshold && below.length) {
     html += '<div class="sec-title">Chegaradan pastdagilar ('+below.length+')</div>'
       + '<div class="card" style="opacity:.78">'+below.slice(0, 20).map(itemHtml).join("")+'</div>';
@@ -420,33 +672,220 @@ function renderHistory() {
 }
 
 function renderBiomes() {
-  const chips = WORLDS.map(w => '<button class="chip '+(biome===w?"on":"")+'" data-biome="'+esc(w)+'">'+esc(w)+'</button>').join("");
+  const chips = WORLDS.map(w => '<button class="chip '+(biome===w?"on":"")+'" data-biome="'+esc(w)+'">'+esc(wLabel(w))+'</button>').join("");
   if (biome) {
-    const list = history.filter(h => h.world === biome).slice(0, 12);
-    return '<div class="chips">'+chips+'</div>' + (list.length ? '<div class="card">'+list.map(itemHtml).join("")+'</div>' : '<div class="card"><div class="empty">Bu biyomda hali paydo bo‘lishlar yo‘q.</div></div>');
+    const info = biomeInfo(biome);
+    const list = history.filter(h => h.world === biome).slice(0, 15);
+    const eggs = CATALOG.filter(c => c.world === biome);
+    let out = '<div class="chips">'+chips+'</div>';
+    if (info) {
+      out += '<div class="card">'
+        + '<b style="font-size:16px">'+esc(info.name)+(info.limited?' <span style="color:#fbbf24;font-size:12px">· Limited time</span>':'')+'</b>'
+        + '<div class="row" data-biome="'+esc(info.name)+'"><span>Speed</span><b class="mono">'+esc(info.speed)+'</b></div>'
+        + '<div class="row" data-biome="'+esc(info.name)+'"><span>Qo‘riqchi</span><b>'+esc(info.guardian)+'</b></div>'
+        + '</div>';
+    }
+    if (eggs.length) {
+      out += '<div class="sec-title">Tuxumlar ('+eggs.length+')</div><div class="card">'
+        + eggs.map(e => '<button class="item" data-rarity="'+esc(e.rarity)+'"><div><b>'+esc(e.name)+'</b><small>~'+esc(e.income)+' · Speed: '+esc(e.speed)+'</small></div><div style="font-size:12px">'+rarText(e.rarity)+'</div></button>').join("")
+        + '</div>';
+    }
+    out += '<div class="sec-title">Paydo bo‘lishlar tarixi</div>';
+    out += list.length ? '<div class="card">'+list.map(itemHtml).join("")+'</div>' : '<div class="card"><div class="empty">Bu biyomda hali paydo bo‘lishlar yo‘q.</div></div>';
+    return out;
   }
-  return '<div class="chips">'+chips+'</div><div class="card">' + WORLDS.map(w => {
-    const h = history.find(x => x.world === w);
+  return '<div class="chips">'+chips+'</div><div class="card">' + BIOMES.map(info => {
+    const h = history.find(x => x.world === info.name);
+    const meta = 'Speed: '+esc(info.speed)+' · '+esc(info.guardian)+(info.limited?' · Limited time':'');
     return h
-      ? '<div class="item"><div><b>'+esc(w)+'</b><small>'+esc(h.name)+' · '+tashkentTime(h.appeared_at)+' ('+ago(h.appeared_at)+')</small></div><div style="font-size:12px">'+rarText(h.rarity)+'</div></div>'
-      : '<div class="item"><div><b>'+esc(w)+'</b><small>Hali paydo bo‘lmagan</small></div></div>';
+      ? '<button class="item" data-biome="'+esc(info.name)+'"><div><b>'+esc(info.name)+'</b><small>'+meta+'</small><small>'+esc(h.name)+' · '+tashkentTime(h.appeared_at)+' ('+ago(h.appeared_at)+')</small></div><div style="font-size:12px">'+rarText(h.rarity)+'</div></button>'
+      : '<button class="item" data-biome="'+esc(info.name)+'"><div><b>'+esc(info.name)+'</b><small>'+meta+'</small></div></button>';
   }).join("") + '</div>';
 }
 
-function render() {
-  $("#view").innerHTML = tab === "stock" ? renderStock() : tab === "history" ? renderHistory() : renderBiomes();
+function renderAdmin() {
+  const st = adminSettings || {
+    force_sub: true,
+    force_start: true,
+    min_rarity_app: CONFIG.min_rarity_app || "COMMON",
+    min_rarity_group: CONFIG.min_rarity_group || "SECRET",
+    show_below_threshold: CONFIG.show_below_threshold !== false,
+    rarity_order: CONFIG.rarity_order || ["SECRET","MYTHIC","LEGENDARY","EPIC","RARE","COMMON"],
+  };
+  const rarOpts = cur => (st.rarity_order || []).map(r => '<option value="'+r+'"'+(r===cur?" selected":"")+'>'+esc(RARITY_UZ[r]||r)+' ('+r+')</option>').join("");
+  const chHtml = adminChannels.length
+    ? adminChannels.map(c =>
+      '<div class="row" style="cursor:default"><div><b>'+esc(c.title)+'</b>'
+      + '<small style="display:block;color:var(--muted);font-size:12px">'+esc(c.chat_id)+' · '+esc(c.url)+'</small></div>'
+      + '<div style="display:flex;gap:6px">'
+      + '<button class="adm-btn" data-ch-tog="'+c.id+'" data-ch-act="'+(c.active?0:1)+'">'+(c.active?"ON":"OFF")+'</button>'
+      + '<button class="adm-btn danger" data-ch-del="'+c.id+'">×</button>'
+      + '</div></div>'
+    ).join("")
+    : '<div class="empty" style="padding:12px 0">Kanallar hali qo‘shilmagan.</div>';
+
+  return '<div class="card">'
+    + '<b style="font-size:16px">Majburiy obuna kanallari</b>'
+    + chHtml
+    + '<div style="margin-top:12px;border-top:1px solid var(--glass-line);padding-top:12px">'
+    +   '<div class="field"><label>Kanal nomi</label><input class="inp" id="chTitle" placeholder="Steal an Egg Kanal"></div>'
+    +   '<div class="field"><label>Doimiy Chat ID (-100...)</label><input class="inp mono" id="chId" placeholder="-1001234567890"></div>'
+    +   '<div class="field"><label>@username yoki invite ssilka</label><input class="inp" id="chUrl" placeholder="@yangi_kanal"></div>'
+    +   '<button class="adm-btn primary" style="width:100%;min-height:42px" id="chAddBtn">Kanal qo‘shish</button>'
+    + '</div></div>'
+    + '<div class="card">'
+    + '<b style="font-size:16px">Obuna va stok sozlamalari</b>'
+    + '<div class="row"><span>Majburiy obuna (/start)</span><button class="adm-btn '+(st.force_sub?"primary":"")+'" data-set-tog="force_sub">'+(st.force_sub?"Yoniq":"O‘chiq")+'</button></div>'
+    + '<div class="row"><span>Guruhda majburiy /start</span><button class="adm-btn '+(st.force_start?"primary":"")+'" data-set-tog="force_start">'+(st.force_start?"Yoniq":"O‘chiq")+'</button></div>'
+    + '<div class="row"><span>Chegaradan pastdagilar</span><button class="adm-btn '+(st.show_below_threshold?"primary":"")+'" data-set-tog="show_below_threshold">'+(st.show_below_threshold?"Pastda ko‘rinsin":"Yashirilsin")+'</button></div>'
+    + '<div class="field" style="margin-top:10px"><label>Ilovada tepada ko‘rinadigan chegara</label><select class="sel" id="admMinApp">'+rarOpts(st.min_rarity_app)+'</select></div>'
+    + '<div class="field"><label>Guruh /stock chegarasi</label><select class="sel" id="admMinGrp">'+rarOpts(st.min_rarity_group)+'</select></div>'
+    + '<button class="adm-btn primary" style="width:100%;min-height:42px;margin-top:6px" id="admSaveSet">Saqlash</button>'
+    + '</div>';
 }
 
-document.addEventListener("click", e => {
+function render() {
+  renderAdminBar();
+  updateSoundBtn();
+  $("#view").innerHTML = adminOpen
+    ? renderAdmin()
+    : (tab === "stock" ? renderStock() : tab === "history" ? renderHistory() : renderBiomes());
+}
+
+document.addEventListener("click", async e => {
+  if (e.target.closest("#soundToggle")) {
+    muted = !muted;
+    try { localStorage.setItem("steal_egg_muted", muted ? "1" : "0"); } catch (err) {}
+    updateSoundBtn();
+    if (!muted) sTab("stock");
+    return;
+  }
+  if (e.target.closest("#ownerOpen")) {
+    sTab("channels");
+    if (isOwner) {
+      adminOpen = true;
+      await loadAdminData();
+      return render();
+    }
+    $("#ownerErr").textContent = "";
+    $("#ownerSheet").hidden = false;
+    return;
+  }
+  if (e.target.closest("#ownerClose")) {
+    sClose();
+    $("#ownerSheet").hidden = true;
+    return;
+  }
+  if (e.target.closest("#ownerSubmit")) {
+    const val = ($("#ownerUser").value || "").trim().replace(/^@/, "").toLowerCase();
+    if (SAME_ORIGIN_API) {
+      try {
+        const res = await fetch("/api/auth/owner", {
+          method: "POST",
+          headers: adminHeaders(),
+          body: JSON.stringify({username: val, initData: TG_INIT_DATA}),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.isOwner) {
+          sErr();
+          $("#ownerErr").textContent = "Faqat bot egasi (@"+OWNER_USER+") kirishi mumkin.";
+          return;
+        }
+      } catch (err) {
+        sErr();
+        $("#ownerErr").textContent = "Tekshirib bo‘lmadi.";
+        return;
+      }
+    } else if (val !== OWNER_USER) {
+      sErr();
+      $("#ownerErr").textContent = "Faqat bot egasi (@"+OWNER_USER+") kirishi mumkin.";
+      return;
+    }
+    sOk();
+    isOwner = true;
+    adminOpen = true;
+    $("#ownerSheet").hidden = true;
+    await loadAdminData();
+    return render();
+  }
+  if (e.target.closest("#toggleAdmin")) {
+    adminOpen = !adminOpen;
+    if (adminOpen) { sTab("settings"); await loadAdminData(); }
+    else sClose();
+    return render();
+  }
+  if (e.target.closest("#chAddBtn")) {
+    const title = ($("#chTitle").value || "").trim();
+    const chat_id = ($("#chId").value || "").trim();
+    const url = ($("#chUrl").value || "").trim();
+    if (!title || !url) { sErr(); return; }
+    const r = await fetch("/api/admin/channels", {
+      method: "POST", headers: adminHeaders(),
+      body: JSON.stringify({title, chat_id, url, channel_type: "channel"}),
+    });
+    if (r.ok) { sOk(); await loadAdminData(); render(); } else sErr();
+    return;
+  }
+  const tog = e.target.closest("[data-ch-tog]");
+  if (tog) {
+    const r = await fetch("/api/admin/channels/" + tog.dataset.chTog, {
+      method: "PATCH", headers: adminHeaders(),
+      body: JSON.stringify({active: tog.dataset.chAct === "1"}),
+    });
+    if (r.ok) { sOk(); await loadAdminData(); render(); } else sErr();
+    return;
+  }
+  const del = e.target.closest("[data-ch-del]");
+  if (del) {
+    const r = await fetch("/api/admin/channels/" + del.dataset.chDel, {
+      method: "DELETE", headers: adminHeaders(),
+    });
+    if (r.ok) { sClose(); await loadAdminData(); render(); } else sErr();
+    return;
+  }
+  const stBtn = e.target.closest("[data-set-tog]");
+  if (stBtn && adminSettings) {
+    const k = stBtn.dataset.setTog;
+    adminSettings[k] = !adminSettings[k];
+    const r = await fetch("/api/admin/settings", {
+      method: "PATCH", headers: adminHeaders(),
+      body: JSON.stringify({[k]: adminSettings[k]}),
+    });
+    if (r.ok) { sOk(); await fetchAll(); render(); } else sErr();
+    return;
+  }
+  if (e.target.closest("#admSaveSet")) {
+    const minApp = $("#admMinApp").value;
+    const minGrp = $("#admMinGrp").value;
+    const r = await fetch("/api/admin/settings", {
+      method: "PATCH", headers: adminHeaders(),
+      body: JSON.stringify({min_rarity_app: minApp, min_rarity_group: minGrp}),
+    });
+    if (r.ok) { sOk(); await loadAdminData(); await fetchAll(); render(); } else sErr();
+    return;
+  }
   const t = e.target.closest("[data-tab]");
   if (t) {
+    adminOpen = false;
     tab = t.dataset.tab;
+    sTab(tab);
     document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b === t));
     if (tg && tg.HapticFeedback && tg.HapticFeedback.selectionChanged) tg.HapticFeedback.selectionChanged();
     return render();
   }
   const b = e.target.closest("[data-biome]");
-  if (b) { biome = biome === b.dataset.biome ? null : b.dataset.biome; return render(); }
+  if (b) {
+    const target = b.dataset.biome;
+    if (tab !== "biomes") {
+      sBiome(target);
+      return;
+    }
+    if (biome === target) { sClose(); biome = null; }
+    else { sBiome(target); biome = target; }
+    return render();
+  }
+  const rar = e.target.closest("[data-rarity]");
+  if (rar) { sRarity(rar.dataset.rarity); return; }
   if (e.target.closest("#refreshTop")) refresh(true);
 });
 
@@ -459,6 +898,7 @@ setInterval(() => {
 }, 1000);
 setInterval(() => refresh(false), REFRESH_SECONDS * 1000);
 
+checkOwnerAuto();
 refresh(false);
 </script>
 </body>
