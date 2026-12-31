@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="x-build-version" content="edcdd7f1c0">
+<meta name="x-build-version" content="3d7b9d0301">
 <title>Steal an Egg — Stok</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -368,6 +368,20 @@ const OWNER_PIN_HASH = "4ecf1314833c8ed981d5494b84e686ff9670866f74062c2dfa127f36
 let apiBase = "";
 try { apiBase = (localStorage.getItem("steal_egg_api_base") || "").replace(/\/+$/, ""); } catch (e) {}
 let staticMode = false;
+let draftAdmin = {
+  chTitle: "",
+  chId: "",
+  chUrl: "",
+  chType: "channel",
+  admOwnerPin: "",
+  admOwnerNote: null,
+  admOwnerPh: null,
+  apiBaseInp: null,
+};
+let chMsg = "";
+let chMsgOk = false;
+let admSaveMsg = "";
+let admSaveOk = false;
 function apiUrl(p) { return (apiBase || "") + p; }
 async function sha256Hex(str) {
   if (!window.crypto || !window.crypto.subtle) return "";
@@ -651,7 +665,7 @@ async function refresh(manual) {
   } catch (e) {
     error = "Stok ma’lumotini olib bo‘lmadi.";
   }
-  render();
+  if (!adminOpen || manual) render();
 }
 
 function leftText(st) {
@@ -777,19 +791,23 @@ function renderBiomes() {
 }
 
 function renderAdmin() {
+  const DEFAULT_RAR = ["SECRET","MYTHIC","LEGENDARY","EPIC","RARE","COMMON"];
   const st = adminSettings || {
     force_sub: true,
     force_start: true,
     min_rarity_app: CONFIG.min_rarity_app || "COMMON",
     min_rarity_group: CONFIG.min_rarity_group || "SECRET",
     show_below_threshold: CONFIG.show_below_threshold !== false,
-    rarity_order: CONFIG.rarity_order || ["SECRET","MYTHIC","LEGENDARY","EPIC","RARE","COMMON"],
+    rarity_order: CONFIG.rarity_order || DEFAULT_RAR,
   };
-  const rarOpts = cur => (st.rarity_order || []).map(r => '<option value="'+r+'"'+(r===cur?" selected":"")+'>'+esc(RARITY_UZ[r]||r)+' ('+r+')</option>').join("");
+  const rarList = (Array.isArray(st.rarity_order) && st.rarity_order.length)
+    ? st.rarity_order
+    : ((Array.isArray(CONFIG.rarity_order) && CONFIG.rarity_order.length) ? CONFIG.rarity_order : DEFAULT_RAR);
+  const rarOpts = cur => rarList.map(r => '<option value="'+r+'"'+(r===cur?" selected":"")+'>'+esc(RARITY_UZ[r]||r)+' ('+r+')</option>').join("");
   const chHtml = adminChannels.length
     ? adminChannels.map(c =>
       '<div class="row" style="cursor:default"><div><b>'+esc(c.title)+'</b>'
-      + '<small style="display:block;color:var(--muted);font-size:12px">'+esc(c.chat_id)+' · '+esc(c.url)+'</small></div>'
+      + '<small style="display:block;color:var(--muted);font-size:12px">'+(c.channel_type==="group"?"Guruh":"Kanal")+' · '+esc(c.chat_id)+' · '+esc(c.url)+'</small></div>'
       + '<div style="display:flex;gap:6px">'
       + '<button class="adm-btn" data-ch-tog="'+c.id+'" data-ch-act="'+(c.active?0:1)+'">'+(c.active?"ON":"OFF")+'</button>'
       + '<button class="adm-btn danger" data-ch-del="'+c.id+'">×</button>'
@@ -797,37 +815,48 @@ function renderAdmin() {
     ).join("")
     : '<div class="empty" style="padding:12px 0">Kanallar hali qo‘shilmagan.</div>';
 
+  const noteVal = draftAdmin.admOwnerNote !== null
+    ? draftAdmin.admOwnerNote
+    : (st.owner_login_note || "Kanallar, majburiy /start va noyoblik sozlamalari faqat bot egasi uchun.");
+  const phVal = draftAdmin.admOwnerPh !== null
+    ? draftAdmin.admOwnerPh
+    : (st.owner_login_placeholder || "Kodni kiriting");
+  const apiVal = draftAdmin.apiBaseInp !== null ? draftAdmin.apiBaseInp : apiBase;
+
   const modeNotice = staticMode
     ? '<div class="card" style="border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.08)">'
       + '<b style="font-size:14px;color:#fcd34d;display:block;margin-bottom:4px">Lokal rejim (HTTP 405)</b>'
       + '<p style="font-size:12px;color:#e5e7eb;margin:0 0 8px">Bu sahifa static hostdan (GitHub Pages / Netlify / Render Static) yoki eski bot.py dan ochilgan. Bot bilan to‘g‘ridan-to‘g‘ri ishlashi uchun BotFather / WEBAPP_URL ga Render Web Service manzilini qo‘ying yoki pastga kiriting:</p>'
-      + '<div style="display:flex;gap:8px"><input class="inp" id="apiBaseInp" placeholder="https://bot-nomingiz.onrender.com" value="'+esc(apiBase)+'"><button class="adm-btn primary" id="apiBaseSave" style="white-space:nowrap">Ulash</button></div>'
+      + '<div style="display:flex;gap:8px"><input class="inp" id="apiBaseInp" placeholder="https://bot-nomingiz.onrender.com" value="'+esc(apiVal)+'"><button class="adm-btn primary" id="apiBaseSave" style="white-space:nowrap">Ulash</button></div>'
       + '</div>'
     : '';
 
   return modeNotice
     + '<div class="card">'
-    + '<b style="font-size:16px">Majburiy obuna kanallari</b>'
+    + '<b style="font-size:16px">Majburiy obuna kanallari va guruhlar</b>'
     + chHtml
     + '<div style="margin-top:12px;border-top:1px solid var(--glass-line);padding-top:12px">'
-    +   '<div class="field"><label>Kanal nomi</label><input class="inp" id="chTitle" placeholder="Steal an Egg Kanal"></div>'
-    +   '<div class="field"><label>Doimiy Chat ID (-100...)</label><input class="inp mono" id="chId" placeholder="-1001234567890"></div>'
-    +   '<div class="field"><label>@username yoki invite ssilka</label><input class="inp" id="chUrl" placeholder="@yangi_kanal"></div>'
-    +   '<button class="adm-btn primary" style="width:100%;min-height:42px" id="chAddBtn">Kanal qo‘shish</button>'
+    +   '<div class="field"><label>Turi</label><select class="sel" id="chType"><option value="channel"'+(draftAdmin.chType!=="group"?" selected":"")+'>Kanal</option><option value="group"'+(draftAdmin.chType==="group"?" selected":"")+'>Guruh (chat)</option></select></div>'
+    +   '<div class="field"><label>Kanal yoki guruh nomi</label><input class="inp" id="chTitle" placeholder="Steal an Egg Kanal" value="'+esc(draftAdmin.chTitle)+'"></div>'
+    +   '<div class="field"><label>Doimiy Chat ID (-100...)</label><input class="inp mono" id="chId" placeholder="-1001234567890" value="'+esc(draftAdmin.chId)+'"></div>'
+    +   '<div class="field"><label>@username yoki invite ssilka</label><input class="inp" id="chUrl" placeholder="@yangi_kanal yoki https://t.me/..." value="'+esc(draftAdmin.chUrl)+'"></div>'
+    +   (chMsg ? '<div id="chMsg" style="font-size:12px;margin-bottom:8px;color:'+(chMsgOk?"#86efac":"#fca5a5")+'">'+esc(chMsg)+'</div>' : '')
+    +   '<button class="adm-btn primary" style="width:100%;min-height:42px" id="chAddBtn">Kanal / guruh qo‘shish</button>'
     + '</div></div>'
-    + '<div class="card">'
-    + '<b style="font-size:16px">Obuna va stok sozlamalari</b>'
-    + '<div class="row"><span>Majburiy obuna (/start)</span><button class="adm-btn '+(st.force_sub?"primary":"")+'" data-set-tog="force_sub">'+(st.force_sub?"Yoniq":"O‘chiq")+'</button></div>'
-    + '<div class="row"><span>Guruhda majburiy /start</span><button class="adm-btn '+(st.force_start?"primary":"")+'" data-set-tog="force_start">'+(st.force_start?"Yoniq":"O‘chiq")+'</button></div>'
+    + '<div class="card" style="margin-bottom:24px">'
+    + '<b style="font-size:16px">Obuna, majburiy /start va stok</b>'
+    + '<div class="row"><span>Majburiy obuna (kanallarga)</span><button class="adm-btn '+(st.force_sub?"primary":"")+'" data-set-tog="force_sub">'+(st.force_sub?"Yoniq":"O‘chiq")+'</button></div>'
+    + '<div class="row"><span>Majburiy /start (botga start bosish)</span><button class="adm-btn '+(st.force_start?"primary":"")+'" data-set-tog="force_start">'+(st.force_start?"Yoniq":"O‘chiq")+'</button></div>'
     + '<div class="row"><span>Chegaradan pastdagilar</span><button class="adm-btn '+(st.show_below_threshold?"primary":"")+'" data-set-tog="show_below_threshold">'+(st.show_below_threshold?"Pastda ko‘rinsin":"Yashirilsin")+'</button></div>'
     + '<div class="field" style="margin-top:10px"><label>Ilovada tepada ko‘rinadigan chegara</label><select class="sel" id="admMinApp">'+rarOpts(st.min_rarity_app)+'</select></div>'
     + '<div class="field"><label>Guruh /stock chegarasi</label><select class="sel" id="admMinGrp">'+rarOpts(st.min_rarity_group)+'</select></div>'
     + '<div style="margin-top:14px;border-top:1px solid var(--glass-line);padding-top:12px">'
     +   '<b style="font-size:14px;display:block;margin-bottom:8px">Boshqaruv paneli paroli va kirish oynasi</b>'
-    +   '<div class="field"><label>Yangi parol (o‘zgartirmaslik uchun bo‘sh qoldiring)</label><input class="inp mono" id="admOwnerPin" placeholder="Yangi parol" autocomplete="off"></div>'
-    +   '<div class="field"><label>Kirish oynasi izohi</label><input class="inp" id="admOwnerNote" value="'+esc(st.owner_login_note || "Kanallar, majburiy /start va noyoblik sozlamalari faqat bot egasi uchun.")+'"></div>'
-    +   '<div class="field"><label>Kirish katagi namuna matni (placeholder)</label><input class="inp" id="admOwnerPh" value="'+esc(st.owner_login_placeholder || "Kodni kiriting")+'"></div>'
+    +   '<div class="field"><label>Yangi parol (o‘zgartirmaslik uchun bo‘sh qoldiring)</label><input class="inp mono" id="admOwnerPin" placeholder="Yangi parol" autocomplete="off" value="'+esc(draftAdmin.admOwnerPin)+'"></div>'
+    +   '<div class="field"><label>Kirish oynasi izohi</label><input class="inp" id="admOwnerNote" value="'+esc(noteVal)+'"></div>'
+    +   '<div class="field"><label>Kirish katagi namuna matni (placeholder)</label><input class="inp" id="admOwnerPh" value="'+esc(phVal)+'"></div>'
     + '</div>'
+    + (admSaveMsg ? '<div id="admSaveMsg" style="font-size:12px;margin:4px 0 8px;color:'+(admSaveOk?"#86efac":"#fca5a5")+'">'+esc(admSaveMsg)+'</div>' : '')
     + '<button class="adm-btn primary" style="width:100%;min-height:42px;margin-top:6px" id="admSaveSet">Saqlash</button>'
     + '</div>';
 }
@@ -955,17 +984,44 @@ document.addEventListener("click", async e => {
   if (e.target.closest("#chAddBtn")) {
     const title = ($("#chTitle").value || "").trim();
     const chat_id = ($("#chId").value || "").trim();
-    const url = ($("#chUrl").value || "").trim();
-    if (!title || !url) { sErr(); return; }
-    if (staticMode) {
-      adminChannels.push({id: Date.now(), title, chat_id: chat_id || url, url, channel_type: "channel", active: true});
-      saveLocalAdmin(); sOk(); return render();
+    let url = ($("#chUrl").value || "").trim();
+    const ctype = $("#chType") ? ($("#chType").value === "group" ? "group" : "channel") : "channel";
+    if (!title) {
+      chMsg = "Kanal yoki guruh nomini kiriting."; chMsgOk = false; sErr(); return render();
     }
-    const r = await fetch(apiUrl("/api/admin/channels"), {
-      method: "POST", headers: adminHeaders(),
-      body: JSON.stringify({title, chat_id, url, channel_type: "channel"}),
-    });
-    if (r.ok) { sOk(); await loadAdminData(); render(); } else sErr();
+    if (!url && !chat_id) {
+      chMsg = "@username/ssilka yoki Chat ID (-100...) kiriting."; chMsgOk = false; sErr(); return render();
+    }
+    if (url && !/^https?:\/\//i.test(url)) {
+      url = "https://t.me/" + url.replace(/^@/, "");
+    }
+    if (!url && chat_id) {
+      url = "https://t.me/";
+    }
+    if (staticMode) {
+      adminChannels.push({id: Date.now(), title, chat_id: chat_id || url, url, channel_type: ctype, active: true});
+      saveLocalAdmin();
+      draftAdmin.chTitle = ""; draftAdmin.chId = ""; draftAdmin.chUrl = "";
+      chMsg = "Qo‘shildi (lokal rejimda saqlandi)."; chMsgOk = true;
+      sOk(); return render();
+    }
+    try {
+      const r = await fetch(apiUrl("/api/admin/channels"), {
+        method: "POST", headers: adminHeaders(),
+        body: JSON.stringify({title, chat_id, url, channel_type: ctype}),
+      });
+      if (r.ok) {
+        draftAdmin.chTitle = ""; draftAdmin.chId = ""; draftAdmin.chUrl = "";
+        chMsg = "Kanal / guruh muvaffaqiyatli qo‘shildi!"; chMsgOk = true;
+        sOk(); await loadAdminData(); render();
+      } else {
+        let msg = "Qo‘shishda xato (HTTP " + r.status + ").";
+        try { const d = await r.json(); if (d && d.error) msg = d.error; } catch (err) {}
+        chMsg = msg; chMsgOk = false; sErr(); render();
+      }
+    } catch (err) {
+      chMsg = "Server bilan aloqa xatosi."; chMsgOk = false; sErr(); render();
+    }
     return;
   }
   const tog = e.target.closest("[data-ch-tog]");
@@ -1030,6 +1086,8 @@ document.addEventListener("click", async e => {
         const h = await sha256Hex(newPin);
         if (h) try { localStorage.setItem("steal_egg_owner_pin_hash", h); } catch (err) {}
       }
+      draftAdmin.admOwnerPin = ""; draftAdmin.admOwnerNote = null; draftAdmin.admOwnerPh = null;
+      admSaveMsg = "Sozlamalar saqlandi!"; admSaveOk = true;
       const noteEl = $("#ownerNoteText"); if (noteEl) noteEl.textContent = note;
       const phEl = $("#ownerUser"); if (phEl) phEl.placeholder = ph;
       sOk();
@@ -1040,6 +1098,8 @@ document.addEventListener("click", async e => {
       body: JSON.stringify(payload),
     });
     if (r.ok) {
+      draftAdmin.admOwnerPin = ""; draftAdmin.admOwnerNote = null; draftAdmin.admOwnerPh = null;
+      admSaveMsg = "Sozlamalar muvaffaqiyatli saqlandi!"; admSaveOk = true;
       sOk();
       const noteEl = $("#ownerNoteText");
       if (noteEl) noteEl.textContent = note;
@@ -1048,7 +1108,10 @@ document.addEventListener("click", async e => {
       await loadAdminData();
       await fetchAll();
       render();
-    } else sErr();
+    } else {
+      admSaveMsg = "Saqlashda xato (HTTP " + r.status + ")."; admSaveOk = false;
+      sErr(); render();
+    }
     return;
   }
   const t = e.target.closest("[data-tab]");
@@ -1076,6 +1139,16 @@ document.addEventListener("click", async e => {
   if (e.target.closest("#refreshTop")) refresh(true);
 });
 
+document.addEventListener("input", e => {
+  const id = e.target && e.target.id;
+  if (id && Object.prototype.hasOwnProperty.call(draftAdmin, id)) {
+    draftAdmin[id] = e.target.value;
+  }
+});
+document.addEventListener("change", e => {
+  const id = e.target && e.target.id;
+  if (id === "chType") draftAdmin.chType = e.target.value;
+});
 document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target && e.target.id === "ownerUser") {
     e.preventDefault();
