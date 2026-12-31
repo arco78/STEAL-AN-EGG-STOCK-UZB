@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="x-build-version" content="fe31406d0a">
+<meta name="x-build-version" content="edcdd7f1c0">
 <title>Steal an Egg — Stok</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -364,6 +364,30 @@ const SAME_ORIGIN_API = location.protocol.startsWith("http");
 const SLOT_SECONDS = 300;
 const REFRESH_SECONDS = 20;
 const OWNER_USER = "ra1kxim";
+const OWNER_PIN_HASH = "4ecf1314833c8ed981d5494b84e686ff9670866f74062c2dfa127f36928a3332";
+let apiBase = "";
+try { apiBase = (localStorage.getItem("steal_egg_api_base") || "").replace(/\/+$/, ""); } catch (e) {}
+let staticMode = false;
+function apiUrl(p) { return (apiBase || "") + p; }
+async function sha256Hex(str) {
+  if (!window.crypto || !window.crypto.subtle) return "";
+  const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function loadLocalAdmin() {
+  try {
+    const ch = JSON.parse(localStorage.getItem("steal_egg_local_channels") || "null");
+    if (Array.isArray(ch)) adminChannels = ch;
+    const st = JSON.parse(localStorage.getItem("steal_egg_local_settings") || "null");
+    if (st && typeof st === "object") adminSettings = st;
+  } catch (e) {}
+}
+function saveLocalAdmin() {
+  try {
+    localStorage.setItem("steal_egg_local_channels", JSON.stringify(adminChannels));
+    if (adminSettings) localStorage.setItem("steal_egg_local_settings", JSON.stringify(adminSettings));
+  } catch (e) {}
+}
 
 const CATALOG = [{"name":"Forest Chick","world":"Forest","rarity":"COMMON","income":"$5K/s","speed":"Yo‘q"},{"name":"Moss Hare","world":"Forest","rarity":"RARE","income":"$28K/s","speed":"Yo‘q"},{"name":"Lake Duckling","world":"Lake","rarity":"COMMON","income":"$14K/s","speed":"900"},{"name":"Golden Swan","world":"Lake","rarity":"RARE","income":"$85K/s","speed":"900"},{"name":"Sand Scarab","world":"Desert","rarity":"COMMON","income":"$40K/s","speed":"10K"},{"name":"Dune Scorpion","world":"Desert","rarity":"EPIC","income":"$420K/s","speed":"10K"},{"name":"Jungle Parrot","world":"Jungle","rarity":"COMMON","income":"$95K/s","speed":"40K"},{"name":"Emerald Tiger","world":"Jungle","rarity":"RARE","income":"$820K/s","speed":"40K"},{"name":"Frost Penguin","world":"Snow","rarity":"RARE","income":"$1.4M/s","speed":"170K"},{"name":"Glacier Yeti","world":"Snow","rarity":"EPIC","income":"$6M/s","speed":"170K"},{"name":"Magma Pup","world":"Volcano","rarity":"EPIC","income":"$12M/s","speed":"700K"},{"name":"Hellfire Cerberus","world":"Volcano","rarity":"LEGENDARY","income":"$48M/s","speed":"700K"},{"name":"Abyss Angler","world":"Abyss Ocean","rarity":"EPIC","income":"$25M/s","speed":"2.5M"},{"name":"Beluga Sovereign","world":"Abyss Ocean","rarity":"LEGENDARY","income":"$95M/s","speed":"2.5M"},{"name":"Amber Raptor","world":"Prehistoric","rarity":"LEGENDARY","income":"$140M/s","speed":"18M"},{"name":"Apex T-Rex","world":"Prehistoric","rarity":"MYTHIC","income":"$420M/s","speed":"18M"},{"name":"Thunder Ram","world":"Stormlands","rarity":"LEGENDARY","income":"$290M/s","speed":"150M"},{"name":"Tempest Bull","world":"Stormlands","rarity":"MYTHIC","income":"$720M/s","speed":"150M"},{"name":"Star Jellyfish","world":"Cosmic","rarity":"LEGENDARY","income":"$500M/s","speed":"700M"},{"name":"Cosmic Skeleton","world":"Cosmic","rarity":"MYTHIC","income":"$950M/s","speed":"700M"},{"name":"Sakura Kitsune","world":"Cherry Blossom","rarity":"MYTHIC","income":"$1.2B/s","speed":"2.5B"},{"name":"Oni Tiger","world":"Cherry Blossom","rarity":"SECRET","income":"$2.1B/s","speed":"2.5B"},{"name":"Jade Sentinel","world":"Titan Temple","rarity":"MYTHIC","income":"$1.8B/s","speed":"7B"},{"name":"Gorilla King","world":"Titan Temple","rarity":"SECRET","income":"$3.2B/s","speed":"7B"},{"name":"ArchAngel","world":"Angels & Demons","rarity":"MYTHIC","income":"$2.6B/s","speed":"20B"},{"name":"World Burner","world":"Angels & Demons","rarity":"SECRET","income":"$4.8B/s","speed":"20B"},{"name":"Fae Stag","world":"Enchanted Forest","rarity":"MYTHIC","income":"$3.5B/s","speed":"50B"},{"name":"Celestial Sunlion","world":"Enchanted Forest","rarity":"SECRET","income":"$6.4B/s","speed":"50B"},{"name":"Nebula Wolf","world":"Alien Planet","rarity":"MYTHIC","income":"$5.2B/s","speed":"150B"},{"name":"Obsidian Rex","world":"Alien Planet","rarity":"SECRET","income":"$9.5B/s","speed":"150B"},{"name":"Permafrost Mammoth","world":"Tundra","rarity":"MYTHIC","income":"$7.8B/s","speed":"300B"},{"name":"Tundra Sovereign","world":"Tundra","rarity":"SECRET","income":"$14B/s","speed":"300B"}];
 let CONFIG = {"rarity_order":["SECRET","MYTHIC","LEGENDARY","EPIC","RARE","COMMON"],"rarity_weights":{"COMMON":40,"RARE":25,"EPIC":15,"LEGENDARY":10,"MYTHIC":6,"SECRET":4},"min_rarity_app":"COMMON","min_rarity_group":"SECRET","min_rarity_auto":"RARE","show_below_threshold":true,"sort_mode":"rarity_desc","pinned_eggs":[]};
@@ -517,12 +541,12 @@ function adminHeaders() {
 }
 
 async function fetchAll() {
-  if (SAME_ORIGIN_API) {
+  if (SAME_ORIGIN_API || apiBase) {
     try {
       const [sRes, hRes, cfgRes] = await Promise.all([
-        fetch("/api/stock", {cache: "no-store"}),
-        fetch("/api/history", {cache: "no-store"}),
-        fetch("/api/config", {cache: "no-store"}),
+        fetch(apiUrl("/api/stock"), {cache: "no-store"}),
+        fetch(apiUrl("/api/history"), {cache: "no-store"}),
+        fetch(apiUrl("/api/config"), {cache: "no-store"}),
       ]);
       if (sRes.ok) {
         current = await sRes.json();
@@ -545,6 +569,13 @@ async function fetchAll() {
       }
     } catch (e) {}
   }
+  loadLocalAdmin();
+  if (adminSettings) {
+    const noteEl = $("#ownerNoteText");
+    if (noteEl && typeof adminSettings.owner_login_note === "string") noteEl.textContent = adminSettings.owner_login_note;
+    const phEl = $("#ownerUser");
+    if (phEl && typeof adminSettings.owner_login_placeholder === "string") phEl.placeholder = adminSettings.owner_login_placeholder;
+  }
   const slot = Math.floor(nowSec() / SLOT_SECONDS);
   if (!history.length) for (let i = 20; i >= 1; i--) pushHistory(simSlot(slot - i));
   current = simSlot(slot);
@@ -552,17 +583,23 @@ async function fetchAll() {
 }
 
 async function checkOwnerAuto() {
-  if (!SAME_ORIGIN_API || !TG_INIT_DATA) return;
+  if ((!SAME_ORIGIN_API && !apiBase) || !TG_INIT_DATA) return;
   try {
-    const r = await fetch("/api/auth/owner", {
+    const r = await fetch(apiUrl("/api/auth/owner"), {
       method: "POST",
       headers: adminHeaders(),
       body: JSON.stringify({initData: TG_INIT_DATA}),
     });
-    if (r.ok) {
+    const ct = (r.headers.get("content-type") || "").toLowerCase();
+    if (r.ok && ct.includes("application/json")) {
       const d = await r.json();
       if (d && d.isOwner) {
         isOwner = true;
+        if (d.token) {
+          ownerToken = d.token;
+          try { sessionStorage.setItem("steal_egg_owner_token", ownerToken); } catch (err) {}
+          try { localStorage.setItem("steal_egg_owner_token", ownerToken); } catch (err) {}
+        }
         renderAdminBar();
       }
     }
@@ -570,18 +607,27 @@ async function checkOwnerAuto() {
 }
 
 async function loadAdminData() {
-  if (!SAME_ORIGIN_API) return;
+  if (staticMode || (!SAME_ORIGIN_API && !apiBase)) {
+    loadLocalAdmin();
+    return;
+  }
   try {
     const [chRes, stRes] = await Promise.all([
-      fetch("/api/admin/channels", {headers: adminHeaders(), cache: "no-store"}),
-      fetch("/api/admin/settings", {headers: adminHeaders(), cache: "no-store"}),
+      fetch(apiUrl("/api/admin/channels"), {headers: adminHeaders(), cache: "no-store"}),
+      fetch(apiUrl("/api/admin/settings"), {headers: adminHeaders(), cache: "no-store"}),
     ]);
     if (chRes.ok) {
       const d = await chRes.json();
       adminChannels = d.items || [];
+    } else if (chRes.status === 404 || chRes.status === 405) {
+      staticMode = true;
+      loadLocalAdmin();
+      return;
     }
     if (stRes.ok) adminSettings = await stRes.json();
-  } catch (e) {}
+  } catch (e) {
+    loadLocalAdmin();
+  }
 }
 
 function renderAdminBar() {
@@ -751,7 +797,16 @@ function renderAdmin() {
     ).join("")
     : '<div class="empty" style="padding:12px 0">Kanallar hali qo‘shilmagan.</div>';
 
-  return '<div class="card">'
+  const modeNotice = staticMode
+    ? '<div class="card" style="border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.08)">'
+      + '<b style="font-size:14px;color:#fcd34d;display:block;margin-bottom:4px">Lokal rejim (HTTP 405)</b>'
+      + '<p style="font-size:12px;color:#e5e7eb;margin:0 0 8px">Bu sahifa static hostdan (GitHub Pages / Netlify / Render Static) yoki eski bot.py dan ochilgan. Bot bilan to‘g‘ridan-to‘g‘ri ishlashi uchun BotFather / WEBAPP_URL ga Render Web Service manzilini qo‘ying yoki pastga kiriting:</p>'
+      + '<div style="display:flex;gap:8px"><input class="inp" id="apiBaseInp" placeholder="https://bot-nomingiz.onrender.com" value="'+esc(apiBase)+'"><button class="adm-btn primary" id="apiBaseSave" style="white-space:nowrap">Ulash</button></div>'
+      + '</div>'
+    : '';
+
+  return modeNotice
+    + '<div class="card">'
     + '<b style="font-size:16px">Majburiy obuna kanallari</b>'
     + chHtml
     + '<div style="margin-top:12px;border-top:1px solid var(--glass-line);padding-top:12px">'
@@ -809,6 +864,16 @@ document.addEventListener("click", async e => {
     $("#ownerSheet").hidden = true;
     return;
   }
+  if (e.target.closest("#apiBaseSave")) {
+    const val = ($("#apiBaseInp").value || "").trim().replace(/\/+$/, "");
+    apiBase = val && /^https?:\/\//i.test(val) ? val : "";
+    try { localStorage.setItem("steal_egg_api_base", apiBase); } catch (err) {}
+    staticMode = false;
+    sOk();
+    await loadAdminData();
+    await fetchAll();
+    return render();
+  }
   if (e.target.closest("#ownerSubmit")) {
     const raw = ($("#ownerUser").value || "").trim().replace(/^@/, "");
     const lower = raw.toLowerCase();
@@ -817,39 +882,61 @@ document.addEventListener("click", async e => {
       $("#ownerErr").textContent = "Kod yoki username kiriting.";
       return;
     }
-    if (SAME_ORIGIN_API) {
+    const verifyLocal = async () => {
+      if (lower === OWNER_USER) return true;
+      let storedHash = "";
+      try { storedHash = localStorage.getItem("steal_egg_owner_pin_hash") || ""; } catch (err) {}
+      const expected = storedHash || OWNER_PIN_HASH;
+      const got = await sha256Hex(raw);
+      return Boolean(expected && got && got === expected);
+    };
+    if (SAME_ORIGIN_API || apiBase) {
       try {
-        const res = await fetch("/api/auth/owner", {
+        const res = await fetch(apiUrl("/api/auth/owner"), {
           method: "POST",
           headers: adminHeaders(),
           body: JSON.stringify({code: raw, username: lower, initData: TG_INIT_DATA}),
         });
         const ct = (res.headers.get("content-type") || "").toLowerCase();
-        if (!ct.includes("application/json")) {
-          sErr();
-          $("#ownerErr").textContent = "Serverda eski bot.py ishlayapti (HTTP " + res.status + "). Yangi bot.py ni Render’ga yuklang.";
-          return;
-        }
-        const data = await res.json();
-        if (!res.ok || !data.isOwner) {
-          sErr();
-          $("#ownerErr").textContent = data.error || "Kod yoki username noto‘g‘ri.";
-          return;
-        }
-        if (data.token) {
-          ownerToken = data.token;
-          try { sessionStorage.setItem("steal_egg_owner_token", ownerToken); } catch (err) {}
-          try { localStorage.setItem("steal_egg_owner_token", ownerToken); } catch (err) {}
+        if (res.status === 405 || res.status === 404 || !ct.includes("application/json")) {
+          const okLocal = await verifyLocal();
+          if (!okLocal) {
+            sErr();
+            $("#ownerErr").textContent = "Kod yoki username noto‘g‘ri.";
+            return;
+          }
+          staticMode = true;
+        } else {
+          const data = await res.json();
+          if (!res.ok || !data.isOwner) {
+            sErr();
+            $("#ownerErr").textContent = data.error || "Kod yoki username noto‘g‘ri.";
+            return;
+          }
+          staticMode = false;
+          if (data.token) {
+            ownerToken = data.token;
+            try { sessionStorage.setItem("steal_egg_owner_token", ownerToken); } catch (err) {}
+            try { localStorage.setItem("steal_egg_owner_token", ownerToken); } catch (err) {}
+          }
         }
       } catch (err) {
+        const okLocal = await verifyLocal();
+        if (!okLocal) {
+          sErr();
+          $("#ownerErr").textContent = "Server bilan aloqa xatosi yoki kod noto‘g‘ri.";
+          return;
+        }
+        staticMode = true;
+      }
+    } else {
+      const okLocal = await verifyLocal();
+      if (!okLocal) {
         sErr();
-        $("#ownerErr").textContent = "Server bilan aloqa xatosi. Qayta urinib ko‘ring.";
+        $("#ownerErr").textContent = "Kod yoki username noto‘g‘ri.";
         return;
       }
-    } else if (lower !== OWNER_USER) {
-      sErr();
-      $("#ownerErr").textContent = "Offline rejimda faqat username ("+OWNER_USER+") ishlaydi.";
-      return;
+      staticMode = true;
     }
     sOk();
     isOwner = true;
@@ -870,7 +957,11 @@ document.addEventListener("click", async e => {
     const chat_id = ($("#chId").value || "").trim();
     const url = ($("#chUrl").value || "").trim();
     if (!title || !url) { sErr(); return; }
-    const r = await fetch("/api/admin/channels", {
+    if (staticMode) {
+      adminChannels.push({id: Date.now(), title, chat_id: chat_id || url, url, channel_type: "channel", active: true});
+      saveLocalAdmin(); sOk(); return render();
+    }
+    const r = await fetch(apiUrl("/api/admin/channels"), {
       method: "POST", headers: adminHeaders(),
       body: JSON.stringify({title, chat_id, url, channel_type: "channel"}),
     });
@@ -879,7 +970,12 @@ document.addEventListener("click", async e => {
   }
   const tog = e.target.closest("[data-ch-tog]");
   if (tog) {
-    const r = await fetch("/api/admin/channels/" + tog.dataset.chTog, {
+    if (staticMode) {
+      const item = adminChannels.find(c => String(c.id) === String(tog.dataset.chTog));
+      if (item) item.active = tog.dataset.chAct === "1";
+      saveLocalAdmin(); sOk(); return render();
+    }
+    const r = await fetch(apiUrl("/api/admin/channels/" + tog.dataset.chTog), {
       method: "PATCH", headers: adminHeaders(),
       body: JSON.stringify({active: tog.dataset.chAct === "1"}),
     });
@@ -888,17 +984,25 @@ document.addEventListener("click", async e => {
   }
   const del = e.target.closest("[data-ch-del]");
   if (del) {
-    const r = await fetch("/api/admin/channels/" + del.dataset.chDel, {
+    if (staticMode) {
+      adminChannels = adminChannels.filter(c => String(c.id) !== String(del.dataset.chDel));
+      saveLocalAdmin(); sClose(); return render();
+    }
+    const r = await fetch(apiUrl("/api/admin/channels/" + del.dataset.chDel), {
       method: "DELETE", headers: adminHeaders(),
     });
     if (r.ok) { sClose(); await loadAdminData(); render(); } else sErr();
     return;
   }
   const stBtn = e.target.closest("[data-set-tog]");
-  if (stBtn && adminSettings) {
+  if (stBtn) {
     const k = stBtn.dataset.setTog;
+    if (!adminSettings) adminSettings = {force_sub: true, force_start: true, show_below_threshold: true, min_rarity_app: "COMMON", min_rarity_group: "SECRET"};
     adminSettings[k] = !adminSettings[k];
-    const r = await fetch("/api/admin/settings", {
+    if (staticMode) {
+      saveLocalAdmin(); sOk(); return render();
+    }
+    const r = await fetch(apiUrl("/api/admin/settings"), {
       method: "PATCH", headers: adminHeaders(),
       body: JSON.stringify({[k]: adminSettings[k]}),
     });
@@ -918,7 +1022,20 @@ document.addEventListener("click", async e => {
       owner_login_placeholder: ph,
     };
     if (newPin.length >= 3) payload.owner_pin = newPin;
-    const r = await fetch("/api/admin/settings", {
+    if (staticMode) {
+      adminSettings = Object.assign({}, adminSettings || {}, payload);
+      delete adminSettings.owner_pin;
+      saveLocalAdmin();
+      if (newPin.length >= 3) {
+        const h = await sha256Hex(newPin);
+        if (h) try { localStorage.setItem("steal_egg_owner_pin_hash", h); } catch (err) {}
+      }
+      const noteEl = $("#ownerNoteText"); if (noteEl) noteEl.textContent = note;
+      const phEl = $("#ownerUser"); if (phEl) phEl.placeholder = ph;
+      sOk();
+      return render();
+    }
+    const r = await fetch(apiUrl("/api/admin/settings"), {
       method: "PATCH", headers: adminHeaders(),
       body: JSON.stringify(payload),
     });
