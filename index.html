@@ -912,7 +912,6 @@ document.addEventListener("click", async e => {
       return;
     }
     const verifyLocal = async () => {
-      if (lower === OWNER_USER) return true;
       let storedHash = "";
       try { storedHash = localStorage.getItem("steal_egg_owner_pin_hash") || ""; } catch (err) {}
       const expected = storedHash || OWNER_PIN_HASH;
@@ -1034,7 +1033,7 @@ document.addEventListener("click", async e => {
     const r = await fetch(apiUrl("/api/admin/channels/" + tog.dataset.chTog), {
       method: "PATCH", headers: adminHeaders(),
       body: JSON.stringify({active: tog.dataset.chAct === "1"}),
-    });
+    }).catch(() => ({ok: false}));
     if (r.ok) { sOk(); await loadAdminData(); render(); } else sErr();
     return;
   }
@@ -1046,7 +1045,7 @@ document.addEventListener("click", async e => {
     }
     const r = await fetch(apiUrl("/api/admin/channels/" + del.dataset.chDel), {
       method: "DELETE", headers: adminHeaders(),
-    });
+    }).catch(() => ({ok: false}));
     if (r.ok) { sClose(); await loadAdminData(); render(); } else sErr();
     return;
   }
@@ -1061,8 +1060,9 @@ document.addEventListener("click", async e => {
     const r = await fetch(apiUrl("/api/admin/settings"), {
       method: "PATCH", headers: adminHeaders(),
       body: JSON.stringify({[k]: adminSettings[k]}),
-    });
-    if (r.ok) { sOk(); await fetchAll(); render(); } else sErr();
+    }).catch(() => ({ok: false}));
+    if (r.ok) { sOk(); await fetchAll(); render(); }
+    else { adminSettings[k] = !adminSettings[k]; sErr(); render(); }
     return;
   }
   if (e.target.closest("#admSaveSet")) {
@@ -1096,7 +1096,7 @@ document.addEventListener("click", async e => {
     const r = await fetch(apiUrl("/api/admin/settings"), {
       method: "PATCH", headers: adminHeaders(),
       body: JSON.stringify(payload),
-    });
+    }).catch(() => ({ok: false, status: "tarmoq"}));
     if (r.ok) {
       draftAdmin.admOwnerPin = ""; draftAdmin.admOwnerNote = null; draftAdmin.admOwnerPh = null;
       admSaveMsg = "Sozlamalar muvaffaqiyatli saqlandi!"; admSaveOk = true;
