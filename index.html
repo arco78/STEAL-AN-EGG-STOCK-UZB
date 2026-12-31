@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="x-build-version" content="fe31406d0a">
 <title>Steal an Egg — Stok</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -496,7 +497,7 @@ function simSlot(slot) {
 
 let current = null, history = [], tab = "stock", biome = null, lastUpdate = 0, error = "";
 let isOwner = false, adminOpen = false, adminChannels = [], adminSettings = null, ownerToken = "";
-try { ownerToken = sessionStorage.getItem("steal_egg_owner_token") || ""; } catch (e) {}
+try { ownerToken = sessionStorage.getItem("steal_egg_owner_token") || localStorage.getItem("steal_egg_owner_token") || ""; } catch (e) {}
 
 function updateSoundBtn() {
   const el = $("#soundToggle");
@@ -811,6 +812,11 @@ document.addEventListener("click", async e => {
   if (e.target.closest("#ownerSubmit")) {
     const raw = ($("#ownerUser").value || "").trim().replace(/^@/, "");
     const lower = raw.toLowerCase();
+    if (!raw) {
+      sErr();
+      $("#ownerErr").textContent = "Kod yoki username kiriting.";
+      return;
+    }
     if (SAME_ORIGIN_API) {
       try {
         const res = await fetch("/api/auth/owner", {
@@ -818,19 +824,26 @@ document.addEventListener("click", async e => {
           headers: adminHeaders(),
           body: JSON.stringify({code: raw, username: lower, initData: TG_INIT_DATA}),
         });
+        const ct = (res.headers.get("content-type") || "").toLowerCase();
+        if (!ct.includes("application/json")) {
+          sErr();
+          $("#ownerErr").textContent = "Serverda eski bot.py ishlayapti (HTTP " + res.status + "). Yangi bot.py ni Render’ga yuklang.";
+          return;
+        }
         const data = await res.json();
         if (!res.ok || !data.isOwner) {
           sErr();
-          $("#ownerErr").textContent = "Kod yoki username noto‘g‘ri.";
+          $("#ownerErr").textContent = data.error || "Kod yoki username noto‘g‘ri.";
           return;
         }
         if (data.token) {
           ownerToken = data.token;
           try { sessionStorage.setItem("steal_egg_owner_token", ownerToken); } catch (err) {}
+          try { localStorage.setItem("steal_egg_owner_token", ownerToken); } catch (err) {}
         }
       } catch (err) {
         sErr();
-        $("#ownerErr").textContent = "Tekshirib bo‘lmadi.";
+        $("#ownerErr").textContent = "Server bilan aloqa xatosi. Qayta urinib ko‘ring.";
         return;
       }
     } else if (lower !== OWNER_USER) {
@@ -944,6 +957,14 @@ document.addEventListener("click", async e => {
   const rar = e.target.closest("[data-rarity]");
   if (rar) { sRarity(rar.dataset.rarity); return; }
   if (e.target.closest("#refreshTop")) refresh(true);
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target && e.target.id === "ownerUser") {
+    e.preventDefault();
+    const btn = $("#ownerSubmit");
+    if (btn) btn.click();
+  }
 });
 
 setInterval(() => {
