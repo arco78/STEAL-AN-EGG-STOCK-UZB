@@ -94,6 +94,16 @@ CATALOG = [dict(zip(("name", "world", "rarity", "income", "speed"), row)) for ro
     ("Aurora Stag", "Aliens", "SECRET", "$1.2B/s", "150B"),
     ("Void Serpent", "Aliens", "SECRET", "$2.5B/s", "300B"),
 ]]
+INDEX_HTML = Path(__file__).resolve().parent / "index.html"
+# Bot va mini ilova bir xil katalogdan foydalansin
+try:
+    _found = re.search(r"^const CATALOG = (\[.*\]);", INDEX_HTML.read_text(encoding="utf-8"), re.M)
+    CATALOG = json.loads(_found[1])
+except (OSError, TypeError, ValueError):
+    pass
+GROUP_RARITIES = ["SECRET", "ETERNAL", "DIVINE"]  # guruhda faqat shular
+RARITIES += ["ETERNAL", "DIVINE"]
+WEIGHT.update(ETERNAL=2, DIVINE=1)
 EGG_NAMES = [c["name"] for c in CATALOG]
 WORLDS = sorted({c["world"] for c in CATALOG})
 
@@ -123,8 +133,8 @@ def main_menu():
 
 
 # ─────────── STOK ───────────
-def simulate_stock():
-    slot = int(time.time() // SIM_INTERVAL)
+def simulate_stock(slot=None):
+    slot = int(time.time() // SIM_INTERVAL) if slot is None else slot
     item = random.Random(slot).choices(CATALOG, weights=[WEIGHT[c["rarity"]] for c in CATALOG])[0]
     start = slot * SIM_INTERVAL
     return {**item, "id": str(slot), "appeared_at": start, "expires_at": start + SIM_INTERVAL}
@@ -458,6 +468,57 @@ async def cb_check(cb: CallbackQuery):
     await cb.message.answer(menu_text(cb.from_user), reply_markup=main_menu())
 
 
+def last_of(rarity):
+    if STOCK_SOURCE == "api" and STOCK_API_URL:
+        row = db.run("SELECT * FROM history WHERE rarity=? ORDER BY appeared_at DESC LIMIT 1",
+                     (rarity,)).fetchone()
+        return dict(row) if row else None
+    slot = int(time.time() // SIM_INTERVAL)
+    for i in range(3000):
+        st = simulate_stock(slot - i)
+        if st["rarity"] == rarity:
+            return st
+    return None
+
+
+async def group_stock_text():
+    st = await get_stock()
+    if st:
+        db.add_history(st)
+    blocks = []
+    for rarity in GROUP_RARITIES:
+        r = last_of(rarity)
+        if r:
+            blocks.append(f"✨ <b>{rarity}</b>\n🥚 {E(r['name'])} · 🌐 {E(r['world'])}\n"
+                          f"💰 ~{E(r['income'])} · 👟 {E(r['speed'])}\n"
+                          f"🕒 {ts(r['appeared_at'])} ({ago(r['appeared_at'])})")
+        else:
+            blocks.append(f"✨ <b>{rarity}</b>\nHali chiqmagan.")
+    return ("📊 | <b>SECRET / ETERNAL / DIVINE STOK:</b>\n\n<blockquote>"
+            + "\n\n".join(blocks) + "</blockquote>\n"
+            + f"🕒 | Yangilangan: {ts(time.time())}")
+
+
+def group_kb():
+    return kb([btn("🔄 Yangilash", "refresh")])
+
+
+def is_group_stock(m):
+    text = (m.text or "").strip()
+    return m.chat.type != "private" and (
+        text == BTN_STOCK or text.lower().split("@")[0].lstrip("/") in ("stock", "stok"))
+
+
+@router.message(is_group_stock)
+async def group_stock(message: Message):
+    if not await is_allowed(message.bot, message.from_user.id):
+        me = await message.bot.get_me()
+        await message.reply("🚀 | Avval botga kirib /start bosing.", reply_markup=kb(
+            [btn("🚀 | Botga kirish", url=f"https://t.me/{me.username}?start=1")]))
+        return
+    await message.reply(await group_stock_text(), reply_markup=group_kb())
+
+
 @router.message(F.text == BTN_STOCK)
 async def show_stock(message: Message):
     if not await guard(message):
@@ -515,8 +576,12 @@ async def callbacks(cb: CallbackQuery):
             await cb.answer("⚠️ Stok olinmadi.", show_alert=True)
             return
         db.add_history(st)
-        args = ((stock_card(st), stock_kb()) if data == "refresh"
-                else (history_text(), history_kb()))
+        if data == "hist_refresh":
+            args = (history_text(), history_kb())
+        elif cb.message.chat.type != "private":
+            args = (await group_stock_text(), group_kb())
+        else:
+            args = (stock_card(st), stock_kb())
         note = "🔄 Yangilandi!" if await safe_edit(cb, *args) else "O‘zgarish yo‘q."
     elif data.startswith("bio:") and data[4:].isdigit() and int(data[4:]) < len(WORLDS):
         world = WORLDS[int(data[4:])]
@@ -584,7 +649,34 @@ async def start_web():
     async def health(_):
         return web.Response(text="ok")
 
-    app.router.add_get("/", health)
+    async def index(_):
+        if not INDEX_HTML.is_file():
+            return web.Response(text="index.html topilmadi", status=404)
+        return web.FileResponse(INDEX_HTML, headers={"Cache-Control": "no-store"})
+
+    async def api_stock(_):
+        st = await get_stock()
+        return web.json_response(st) if st else web.json_response({}, status=503)
+
+    async def api_history(_):
+        if STOCK_SOURCE == "api" and STOCK_API_URL:
+            items = [dict(r) for r in db.history(60)]
+        else:
+            slot = int(time.time() // SIM_INTERVAL)
+            items = [simulate_stock(slot - i) for i in range(60)]
+        return web.json_response({"items": items})
+
+    async def api_config(_):
+        return web.json_response({
+            "rarity_order": ["DIVINE", "ETERNAL", "SECRET", "MYTHIC", "LEGENDARY",
+                             "EPIC", "RARE", "COMMON"],
+            "min_rarity_app": "COMMON", "show_below_threshold": True})
+
+    app.router.add_get("/", index)
+    app.router.add_get("/index.html", index)
+    app.router.add_get("/api/stock", api_stock)
+    app.router.add_get("/api/history", api_history)
+    app.router.add_get("/api/config", api_config)
     app.router.add_get("/health", health)
     runner = web.AppRunner(app)
     await runner.setup()

@@ -695,7 +695,7 @@ function longLeft(ts) {
 }
 function renderStock() {
   if (error) return '<div class="card"><div class="err">'+esc(error)+'</div></div>';
-  if (!current) return '<div class="card"><div class="empty">Yuklanmoqda...</div></div>';
+  if (!current) return '<div class="card"><div class="empty">' + "Yuklanmoqda..." + '</div></div>';
   const c = current;
   const circ = (2 * Math.PI * 30).toFixed(2);
   const bi = biomeInfo(c.world);
